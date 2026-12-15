@@ -31,7 +31,7 @@ Use `name` for the connection and `number` for the physical package position whe
 
 ### Saved layouts
 
-New placements use the standard frame. The named generators `batteryHolder`, `hx711Board`, `multimeter`, `touchSensor` and `multiRelayModule` accept `{ frame: 'legacy' }` for drawings placed with version 0.2.0. This preserves their rotation centers and contacts. Pass the same frame to `multimeterLeadRests(frame)` and `multimeterLeadVia(jack, tip, frame)` so the cables follow the jacks. For a full-size snap battery placed before 0.3.0-rc.1 use `snapBattery({ frame: 'v02' })` to retain the original 10.16 mm terminal spacing. New drawings use 12.7 mm. For a previously compact snap battery use `snapBattery({ frame: 'compact' })`. The older `'legacy'` snap frame has off-grid terminal spacing. These compatibility settings are available on the named generators only.
+New placements use the standard frame. The named generators `batteryHolder`, `hx711Board`, `multimeter`, `touchSensor` and `multiRelayModule` accept `{ frame: 'legacy' }` for drawings placed with version 0.2.0. This preserves their rotation centers and contacts. Pass the same frame to `multimeterLeadRests(frame)` and `multimeterLeadVia(jack, tip, frame)` so the cables follow the jacks. For a full-size snap battery placed before 0.3.0-rc.1 use `snapBattery({ frame: 'v02' })` to retain the original 10.16 mm terminal spacing. New drawings use 12.7 mm. For a previously compact snap battery use `snapBattery({ frame: 'compact' })`. The older `'legacy'` snap frame has off-grid terminal spacing. For placements through 0.3.0-rc.1, pass `{ frame: 'legacy' }` to `oledBreakout` (eight-pin SPI), `muxBreakout`, `ledStrip` (5050) and `stepper` (biaxial). These compatibility settings are available on the named generators only.
 
 ## State options
 
@@ -49,7 +49,7 @@ A state option has the same name on every part that has it. `CATALOG` lists each
 | `pressed`, `values`, `closed` | A button or key held down, DIP switch levers, or reed contacts | `pushbutton`, `joystick`, `rotaryEncoder`, `keypad`, `irRemote`, `dipSwitch`, `reedSwitch` |
 | `position` | How far it has moved, from 0 to 1 | `potentiometer`, `slidePotentiometer`, `solenoid` |
 | `contact` | Which pin, 1 or 3, a slide switch's middle pin connects to | `slideSwitch` |
-| `angle`, `angle2`, `blur`, `detent`, `x` `y` | Turned in degrees (with second pointer or spin blur) or by detents, or pushed (-1 to 1, positive is right and up) | `servo`, `stepper`, `gearedStepper`, `dcMotor`, `rotaryDialer`, `rotaryEncoder`, `joystick` |
+| `angle`, `angle2`, `blur`, `detent`, `x` `y` | Turned in degrees (with second pointer or spin blur) or by detents, or pushed (-1 to 1, positive is right and up) | `servo`, `stepper`, `gearedStepper`, `dcMotor`, `rotaryEncoder`, `joystick` |
 | `energised`, `running` | A relay coil is energised, or a pump is running | `relay`, `waterPump` |
 | `reading`, `unit`, `activity`, `samples`, `state`, `amps`, `fps`, `watts`, `peakAmps`, `limitAmps` | Instrument readouts and capture indicators | `multimeter`, `logicAnalyzer`, `neopixelMeter` |
 | `occupied` | Breadboard holes currently wired, as `{ x, y }` centres | `breadboard` |
@@ -134,7 +134,7 @@ host.innerHTML = drawServo({ angle: 45 }).svg;
 | `@deepcircuits/parts-kit/primitives` | The drawing building blocks (pins, headers, boards, lenses, the live layer) for making a part. |
 | `@deepcircuits/parts-kit/dom` | `patchSvg`, `syncSvg` and `findHook`, for updating a drawn part on a page (with optional `{ hookAttribute }` when a host copies hooks to another attribute). |
 | `@deepcircuits/parts-kit/element` | Defines `<parts-kit-part>` on a page; also `definePartElement` and `optionsFromAttributes`. |
-| `@deepcircuits/parts-kit/controls` | `knobPosition`, `slidePosition`, `sliderKeyStep`, `detentsTurned`, `angleBetween`, `JOYSTICK_FULL_DRAG`, `joystickPosition`, `joystickGeometry`, `KEYPAD_KEYS`, `keypadKeyOf`, `keypadHookOf`, `dipLeverIndex`, `remoteKeyForKeyboard`, `dialGeometry`, `dialDigitAt` and `dialTravel`: the geometry and key maps for operating the input parts. |
+| `@deepcircuits/parts-kit/controls` | `knobPosition`, `slidePosition`, `sliderKeyStep`, `detentsTurned`, `angleBetween`, `JOYSTICK_FULL_DRAG`, `joystickPosition`, `joystickGeometry`, `KEYPAD_KEYS`, `keypadKeyOf`, `keypadHookOf`, `dipLeverIndex` and `remoteKeyForKeyboard`: the geometry and key maps for operating the input parts. |
 | `@deepcircuits/parts-kit/check` | `check` and `pinsOnPitch`. |
 | `@deepcircuits/parts-kit/mount` | `mount`, the preview helper. |
 | `@deepcircuits/parts-kit/cards` | `CARDS`, every generator's gallery card (`name`, `intro`, `draw(K, root)`), typed with `GeneratorCard` and `CardKit`. |

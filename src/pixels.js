@@ -191,7 +191,7 @@ export function ledRing(props) {
 
 /**
  * A WS2812 strip: the black flexible board with `pixels` packages in a row
- * (1 to 1024; pixelSize '5050' three pitches apart, '3535' two, '2020' one
+ * (1 to 1024; pixelSize '5050' at 144 per metre, '3535' two pitches, '2020' one
  * and a half, each drawn at its package size; pixelShape 'square', or
  * 'round' or 'circle' for the 5 mm lens), the solder pads at both ends on
  * the grid (VDD, DIN, VSS in on the left; VDD.2, DOUT, VSS.2 out on the
@@ -208,41 +208,59 @@ export function ledStrip(props) {
   const mm = p / 2.54;
   const n = Math.max(1, Math.min(LED_STRIP_MAX_PIXELS, Math.floor(Number(props.pixels) || 8)));
   const kind = STRIP_SIZES[props.pixelSize] || STRIP_SIZES['5050'];
-  const step = kind.step * p;
+  // Suntech STB-WS2812B-3PIN-RGB-144. Keep the actual cut length
+  // independent of the grid used for the six external wire endpoints.
+  const standard = kind.size === 5 && props.frame !== 'legacy';
+  const step = standard ? (1000 / 144) * mm : kind.step * p;
   const k = kind.size / 5;
   const round = props.pixelShape === 'round' || props.pixelShape === 'circle';
-  const w = Math.ceil((4.8 * p + n * step) / p) * p;
-  const h = 4 * p;
+  const w = Math.ceil(((standard ? 2.4 * mm : 4.8 * p) + n * step) / p) * p;
+  const h = standard ? 12 * mm : 4 * p;
+  const cy = h / 2;
+  const start = standard ? (w - n * step) / 2 : 0;
+  const inset = start + T['board-inset'];
   let s = '';
   const colors = props.colors || [];
   s += tag(
     'board',
     rect(
+      inset,
       T['board-inset'],
-      T['board-inset'],
-      w - 2 * T['board-inset'],
+      w - 2 * inset,
       h - 2 * T['board-inset'],
       T['plastic-black'],
       Object.assign({ rx: 1.5 }, edge(T, T['plastic-black-edge'])),
     ),
   );
-  s += bevel(T, T['board-inset'], T['board-inset'], w - 2 * T['board-inset'], h - 2 * T['board-inset'], 1.6);
+  s += bevel(T, inset, T['board-inset'], w - 2 * inset, h - 2 * T['board-inset'], 1.6);
+  if (standard) {
+    s += text(start + 3.45 * mm, 2.2 * mm, 'DIN', PIN_LABEL, T.silk);
+    s += text(w - start - 3.45 * mm, h - 1.05 * mm, 'DOUT', PIN_LABEL, T.silk);
+    if (n > 1) {
+      s += text(w - start - step / 2, 2.2 * mm, '+', PIN_LABEL + 1, T.silk);
+      s += text(start + step / 2, h - 1.05 * mm, '−', PIN_LABEL + 1, T.silk);
+    }
+  }
   const inNames = ['VDD', 'DIN', 'VSS'];
   const outNames = ['VDD', 'DOUT', 'VSS'];
   const pins = [];
   [0, 1, 2].forEach(i => {
-    const y = (i + 1) * p;
-    s +=
-      tag('pad', rect(0, y - 0.3 * p, 0.9 * p, 0.6 * p, T.pad, { rx: 1 })) +
-      text(1.1 * p, y + 1.4, inNames[i], PIN_LABEL, T.silk, { 'text-anchor': 'start' });
-    s +=
-      tag('pad', rect(w - 0.9 * p, y - 0.3 * p, 0.9 * p, 0.6 * p, T.pad, { rx: 1 })) +
-      text(w - 1.1 * p, y + 1.4, outNames[i], PIN_LABEL, T.silk, { 'text-anchor': 'end' });
+    const y = cy + (i - 1) * p;
+    if (standard) {
+      for (const x of [0, w - start - 0.75 * mm])
+        s += tag('pad', rect(x, y - 0.28 * p, start + 0.75 * mm, 0.56 * p, T.pad, { rx: 0.7 }));
+    } else {
+      s +=
+        tag('pad', rect(0, y - 0.3 * p, 0.9 * p, 0.6 * p, T.pad, { rx: 1 })) +
+        text(1.1 * p, y + 1.4, inNames[i], PIN_LABEL, T.silk, { 'text-anchor': 'start' });
+      s +=
+        tag('pad', rect(w - 0.9 * p, y - 0.3 * p, 0.9 * p, 0.6 * p, T.pad, { rx: 1 })) +
+        text(w - 1.1 * p, y + 1.4, outNames[i], PIN_LABEL, T.silk, { 'text-anchor': 'end' });
+    }
     pins.push({ name: inNames[i], x: 0, y });
   });
   for (let i = 0; i < n; i++) {
     const cx = (w - n * step) / 2 + (i + 0.5) * step;
-    const cy = 2 * p;
     const c = colors[i] || null;
     const pc = pixelColor(T, c);
     const L = shine(pc.level);
@@ -263,7 +281,7 @@ export function ledStrip(props) {
     s += el('g', { 'data-pixel': i, 'data-lit': pc.level > 0 ? 'true' : 'false' }, g);
     if (i < n - 1) {
       const xb = cx + step / 2;
-      if (step >= 3 * p) {
+      if (standard || step >= 3 * p) {
         // The cut line between pixels and the pad pair either side of it, as the strip is made.
         s += path(`M${r2(xb)} ${r2(T['board-inset'] + 1)}V${r2(h - T['board-inset'] - 1)}`, 'none', {
           stroke: T.silk,
@@ -271,13 +289,27 @@ export function ledStrip(props) {
           'stroke-opacity': 0.5,
           'stroke-dasharray': '1.2 1.2',
         });
-        [1, 2, 3].forEach(q => {
+        [0, 1, 2].forEach(q => {
           s += tag(
             'pad',
-            rect(xb - 0.5 * p, q * p - 0.25 * p, 0.3 * p, 0.5 * p, T.pad, { rx: 0.6 }) +
-              rect(xb + 0.2 * p, q * p - 0.25 * p, 0.3 * p, 0.5 * p, T.pad, { rx: 0.6 }),
+            [-1, 1]
+              .map(side =>
+                rect(
+                  xb + side * (standard ? 1.65 : 0.35 * p) - (standard ? 1 : 0.15 * p),
+                  cy + (q - 1) * p - 0.25 * p,
+                  standard ? 2 : 0.3 * p,
+                  0.5 * p,
+                  T.pad,
+                  { rx: 0.6 },
+                ),
+              )
+              .join(''),
           );
         });
+        if (standard && i % 2 === 0 && i < n - 2) {
+          const x = cx + step;
+          s += path(`M${r2(x - 3)} 5h4V3l3 2.7-3 2.7V6.5h-4Z`, T.silk);
+        }
       } else
         s += path(
           `M${r2(xb - 1.6 * k)} ${r2(cy - 1.4 * k)}l${r2(1.6 * k)} ${r2(1.4 * k)}l${r2(-1.6 * k)} ${r2(1.4 * k)}`,
@@ -286,7 +318,7 @@ export function ledStrip(props) {
         );
     }
   }
-  pins.push({ name: 'VDD.2', x: w, y: p }, { name: 'DOUT', x: w, y: 2 * p }, { name: 'VSS.2', x: w, y: 3 * p });
+  pins.push({ name: 'VDD.2', x: w, y: cy - p }, { name: 'DOUT', x: w, y: cy }, { name: 'VSS.2', x: w, y: cy + p });
   return art(w, h, `${n}-pixel WS2812 strip`, s, pins);
 }
 

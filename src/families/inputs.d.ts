@@ -8,7 +8,6 @@ export declare const panelButton: PartsKit['panelButton'];
 export declare const panelPotentiometer: PartsKit['panelPotentiometer'];
 export declare const potentiometer: PartsKit['potentiometer'];
 export declare const pushbutton: PartsKit['pushbutton'];
-export declare const rotaryDialer: PartsKit['rotaryDialer'];
 export declare const rotaryEncoder: PartsKit['rotaryEncoder'];
 export declare const slidePotentiometer: PartsKit['slidePotentiometer'];
 export declare const slideSwitch: PartsKit['slideSwitch'];

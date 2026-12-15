@@ -1733,10 +1733,9 @@ export function mb102Module(props) {
 }
 
 /**
- * The CD74HC4067 16-channel analog multiplexer breakout: a 48 x 18 mm board with the channel pins C0 … C15 along
- * the top edge, the SIG, S3, S2, S1, S0, EN, VCC, GND header along the bottom edge, six pitches below and centred
- * under them, so the board straddles a breadboard's centre channel, and the chip in SOIC-24 between the rows with its
- * decoupling capacitor. A mounting hole at each end. Pins: SIG … GND, then C0 … C15. The box is 19 x 7.2 pitches.
+ * SparkFun BOB-09056 v1.1 rotated clockwise. The API returns the SIG
+ * row first, then C0..C15. The legacy frame retains the earlier order
+ * on the silk, dimensions, holes and pin coordinates.
  */
 export function muxBreakout(props) {
   props = props || {};
@@ -1745,29 +1744,28 @@ export function muxBreakout(props) {
   const mm = p / 2.54;
   const fin = props.finish || 'purple';
   const f = finish(T, fin);
-  const w = 19 * p;
-  const h = 7.2 * p;
+  const legacy = props.frame === 'legacy';
+  const w = (legacy ? 19 : 16) * p;
+  const h = (legacy ? 7.2 : 7) * p;
+  const inset = (legacy ? 0.6 : 0.5) * p;
   let s = '';
   s += board({ width: w, height: h, finish: fin, holes: false });
-  [
-    [0.9 * p, h / 2],
-    [w - 0.9 * p, h / 2],
-  ].forEach(c => {
-    s += hole(T, c[0], c[1], T['mount-hole-radius']);
-  });
+  for (const x of [legacy ? 0.9 * p : p, w - (legacy ? 0.9 * p : p)]) {
+    s += hole(T, x, legacy ? h / 2 : h - p, legacy ? T['mount-hole-radius'] : 1.651 * mm);
+  }
   const channels = Array.from({ length: 16 }, (_, i) => `C${i}`);
   const top = header({
-    x: 2 * p,
-    y: 0.6 * p,
-    labels: channels,
+    x: legacy ? 2 * p : inset,
+    y: inset,
+    labels: legacy ? channels : channels.reverse(),
     kind: 'pad',
     side: 'below',
     silk: f.silk,
     size: PIN_LABEL,
   });
   const bottom = header({
-    x: 6 * p,
-    y: 6.6 * p,
+    x: legacy ? 6 * p : 4.5 * p,
+    y: 6 * p + inset,
     labels: ['SIG', 'S3', 'S2', 'S1', 'S0', 'EN', 'VCC', 'GND'],
     kind: 'pad',
     side: 'above',
@@ -1789,6 +1787,22 @@ export function muxBreakout(props) {
     });
   });
   s += top.svg + bottom.svg;
+  if (!legacy) {
+    // SparkFun BOB-09056 v1.1, component side turned clockwise. Keep the
+    // API channel indices in C0..C15 order despite the reversed silk.
+    const cx = w / 2,
+      cy = h / 2;
+    s += el(
+      'g',
+      { transform: `rotate(90 ${r2(cx)} ${r2(cy)})` },
+      soicAcross(T, cx - 4.25 * mm, cy - 2.5 * mm, 8.5 * mm, 5 * mm, 12, '4067', 0.65 * mm),
+    );
+    s += framed(T, f, 'resistor', cx - 6.35 * mm - 2, cy + 2.54 * mm - 4, false);
+    s += framed(T, f, 'capacitor', cx + 8.89 * mm - 2, cy + 2.54 * mm - 4, false);
+    s += text(3.3 * p, cy, '16CH', PIN_LABEL + 0.5, f.silk);
+    s += text(w - 3.2 * p, cy, 'MUX', PIN_LABEL + 0.5, f.silk);
+    return art(w, h, 'CD74HC4067 analog multiplexer breakout', s, [...bottom.pins, ...top.pins.reverse()]);
+  }
   const cw = 15.4 * mm;
   const ch = 7.5 * mm;
   s += soicAcross(T, (w - cw) / 2, (h - ch) / 2, cw, ch, 12, 'CD74HC4067');

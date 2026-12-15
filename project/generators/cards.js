@@ -383,7 +383,7 @@ export const CARDS = [
   },
   {
     name: "MuxBreakout",
-    intro: "`muxBreakout`: the CD74HC4067 16-channel analog multiplexer breakout, 48 × 18 mm on a `pcb-purple` board",
+    intro: "`muxBreakout`: the CD74HC4067 16-channel analog multiplexer breakout, 40.64 × 17.78 mm on a `pcb-purple` board",
     draw(K, root) {
       K.mount(root, K.muxBreakout(), { pins: true, scale: 2, caption: "CD74HC4067" });
       K.mount(root, K.muxBreakout({ finish: "red" }), { scale: 2, caption: "red board" });
@@ -441,7 +441,7 @@ export const CARDS = [
   },
   {
     name: "OledBreakout",
-    intro: "The 0.96 inch SSD1306 module from its photographs",
+    intro: "The 0.96 inch SSD1306 module on a `pcb-blue` board with the header along the top (the catalog's eight SPI pins `DATA`, `CLK`, `DC`, `RST`, `CS`, `3V3`, `VIN`, `GND`, or the four I²C ones), four corner holes, and the 26.7 × 19.3 mm panel below the header with its 128 × 64 window in the upper part, the driver's dark band along the panel's foot and the flex tail folding under the board at the bottom centre",
     draw(K, root) {
       K.mount(root, K.oledBreakout(), { pins: true, scale: 1.2, caption: "OLED off, exposed flex tail" });
       K.mount(root, K.oledBreakout({ caption: "Hello" }), { scale: 1.2, caption: "painted" });
@@ -564,14 +564,6 @@ export const CARDS = [
       K.mount(root, K.rgbLed({ r: 1, g: 1, b: 1 }), { caption: "white" });
       K.mount(root, K.rgbLed({ r: 0.3, g: 0.3, b: 0.3 }), { caption: "white, 30%" });
       K.mount(root, K.imageArtwork(K.rgbLed({ r: 1, b: 0.5 })), { pins: true, caption: "standalone image" });
-    },
-  },
-  {
-    name: "RotaryDialer",
-    intro: "A rotary dialer: a `plastic-white` base 69 × 76 mm, the `plastic-black` finger wheel with its ten holes and the digits printed on the wheel beside them, the `metal` finger stop, and three pads at the bottom (`GND`, `DIAL`, `PULSE`)",
-    draw(K, root) {
-      K.mount(root, K.rotaryDialer(), { pins: true, scale: 1.2, caption: "finger wheel at rest" });
-      K.mount(root, K.rotaryDialer({ angle: 60 }), { scale: 1.2, caption: "turned 60°" });
     },
   },
   {

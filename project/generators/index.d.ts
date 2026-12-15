@@ -116,7 +116,6 @@ export interface IrRemoteProps {
   /** Another handset's keys, row by row: up to three [name, legend] pairs a row, null for a gap. */
   keys?: readonly (readonly (readonly [string, string] | null)[])[];
 }
-export interface RotaryDialerProps { angle?: number; pins?: readonly string[] }
 /** The small sensor boards, each laid out from its photograph by `element`: the comparator boards (ldr and flame 16.5 × 36 mm, mic 16.5 × 36 mm in red, cylinder 14 × 36 mm, each with the LM393 and the trimmer) and the small boards (bead 16 × 19 mm, ir 15 × 20 mm). The board size follows the element; `widthPitches` and `heightPitches` apply only to `element: 'none'`. */
 export interface SensorModuleProps { label?: string; pins?: readonly string[]; /** The print beside the pins, in pin order, where the board prints other names than pins (DO for DOUT); pins by default. */ labels?: readonly string[]; /** The comparator boards also take 'ir-pair' (FC-51), 'tcrt5000' (line tracker), 'fork-probe' and 'rain-plate' (the soil and rain probes drawn beside the board), 'hall' (the 49E), 'sw420' (the vibration switch) and 'ntc' (the KY-028); the small boards also take 'hall' (KY-003), 'slot' (KY-010), 'spring' (KY-031) and 'touch' (TTP223). */ element?: 'ldr' | 'flame' | 'mic' | 'bead' | 'cylinder' | 'ir' | 'ir-pair' | 'tcrt5000' | 'fork-probe' | 'rain-plate' | 'hall' | 'sw420' | 'ntc' | 'slot' | 'spring' | 'touch' | 'none'; comparator?: boolean; /** The sound boards' electret capsule in mm: 9.7 by default, 6 for the small board. */ micMm?: number; /** Only for `element: 'none'`; the photographed elements set their own size. */ widthPitches?: number; /** Only for `element: 'none'`. */ heightPitches?: number; finish?: Finish; indicators?: { power?: boolean; out?: boolean }; description?: string }
 export interface PulseSensorProps { on?: boolean; pins?: readonly string[] }
@@ -132,13 +131,13 @@ export interface ScreenPixels { width: number; height: number; data: ArrayLike<n
 /** What a screen shows: `caption` a line of text, `pixels` a frame. */
 export interface ScreenPicture { caption?: string; pixels?: ScreenPixels }
 /** The 0.96 inch OLED module: eight SPI names by default, four I2C names for the smaller board. */
-export interface OledBreakoutProps extends ScreenPicture { pins?: readonly string[]; finish?: Finish }
+export interface OledBreakoutProps extends ScreenPicture { frame?: 'standard' | 'legacy'; pins?: readonly string[]; finish?: Finish }
 /** The 2.4 inch breakout (blue by default): the catalog's pins fill the left column from the top. */
 export interface TftModuleProps extends ScreenPicture { /** J2's places from the first; null leaves a place bare. */ pins?: readonly (string | null)[]; finish?: Finish; /** The 2.8 inch capacitive-touch board (50 x 86 mm) in place of the 2.4 inch one. */ touch?: boolean }
 /** The micro servo; angle in degrees, -90 to 90, turns the `horn` hook (data-angle). */
 export interface ServoProps { angle?: number }
 /** The stepper: frameSize in mm (NEMA 17 is 42.3), biaxial for the two-rotor clock motor (angle2 turns the `rotor-2` hook), pointer adds a visible shaft needle, pins to rename. */
-export interface StepperProps { frameSize?: number; biaxial?: boolean; angle?: number; angle2?: number; pointer?: boolean; pins?: readonly string[] }
+export interface StepperProps { frame?: 'standard' | 'legacy'; frameSize?: number; biaxial?: boolean; angle?: number; angle2?: number; pointer?: boolean; pins?: readonly string[] }
 /** The 28BYJ-48 geared stepper from its shaft side; angle in degrees turns the `rotor` hook (data-angle), the output shaft; pointer adds a visible shaft needle. Pins in drive order: ORANGE, YELLOW, PINK, BLUE, RED (the centre tap). */
 export interface GearedStepperProps { angle?: number; pointer?: boolean }
 /** The brushed DC motor: 'hobby-130' (the default) is the 130 can end on, 'tt-gear' the TT gear motor lying flat; angle in degrees turns the `rotor` hook (data-angle); blur (0..1) blends in motion blur while spinning fast; pins to rename (M+, M-). */
@@ -159,7 +158,7 @@ export interface To92Props { label?: string; pins?: readonly [string, string, st
 /** A transistor standing in its package in a 4 × 8 pitch box, legs one, two and three pitches from the left at the bottom edge: `label` the part number (PN2222A in TO-92, IRLZ44N in TO-220), `pins` the legs from the left (E, B, C in TO-92, G, D, S in TO-220), `live.heat` (0..1) warms the body. */
 export interface TransistorProps { package?: 'to-92' | 'to-220'; label?: string; pins?: readonly [string, string, string]; live?: { heat?: number } }
 /** The WS2812 strip: pixels 1 to 1024, three pitches apart ('5050') or two ('3535'); colors by pixel index. */
-export interface LedStripProps { /** 1 to 1024. */ pixels?: number; pixelSize?: '5050' | '3535' | '2020'; pixelShape?: 'square' | 'round' | 'circle'; colors?: readonly PixelColor[] }
+export interface LedStripProps { frame?: 'standard' | 'legacy'; /** 1 to 1024. */ pixels?: number; pixelSize?: '5050' | '3535' | '2020'; pixelShape?: 'square' | 'round' | 'circle'; colors?: readonly PixelColor[] }
 export type MeterStatus = 'idle' | 'ok' | 'near' | 'over';
 /** A meter reading; without a status (or 'idle') the meter asks for a connection. */
 export interface NeopixelMeterProps { fps?: number; pixels?: number; amps?: number; watts?: number; peakAmps?: number; limitAmps?: number; status?: MeterStatus }
@@ -189,7 +188,7 @@ export interface Ams1117ModuleProps { finish?: Finish; indicators?: { power?: bo
 /** The MB102 breadboard power module: the rail pins (TOP+, TOP-, BOT+, BOT-) where a breadboard's rails are, the output header (5V, 3V3, GND) over the centre channel; each rail's jumper at 5 V, 3.3 V or off, the power switch on or off, the power LED lit by `indicators.power`. */
 export interface Mb102ModuleProps { power?: 'on' | 'off'; topRail?: '5' | '3.3' | 'off'; bottomRail?: '5' | '3.3' | 'off'; finish?: Finish; indicators?: { power?: boolean } }
 /** The CD74HC4067 16-channel analog multiplexer breakout: SIG, S3, S2, S1, S0, EN, VCC, GND along the bottom edge and C0 … C15 along the top. */
-export interface MuxBreakoutProps { finish?: Finish }
+export interface MuxBreakoutProps { frame?: 'standard' | 'legacy'; finish?: Finish }
 /** The L298N dual H-bridge module: pins ENA, IN1 … IN4, ENB (the logic header), 12V, GND, 5V (the power terminal), OUT1 … OUT4 (the motor terminals). `enableJumpers` (fitted by default) draws the caps joining ENA and ENB to the 5V pins behind them; `regulatorJumper` (fitted by default) the 5V-EN cap; `indicators.power` lights the power LED. */
 /** The ULN2003 stepper driver board: pins IN1 … IN4 (the input header), VCC and GND (printed + and -), A … D (the channel outputs) and COM (the motor connector's +, joined to VCC through the ON/OFF jumper). `status` lights the channel LEDs A to D (`led-a` … `led-d`). */
 export interface Uln2003BoardProps { status?: readonly boolean[]; finish?: Finish }
@@ -316,14 +315,12 @@ export interface PartElementEvents {
   release: CustomEvent<{ readonly key?: string }>;
   /** The rotary encoder's shaft turned a detent: 1 clockwise, -1 back, and the detent it is at. */
   turn: CustomEvent<{ readonly steps: 1 | -1; readonly detent: number }>;
-  /** The rotary dialer's wheel ran back from dialling a digit. */
-  dial: CustomEvent<{ readonly digit: number }>;
 }
 /** An HTML element's events, with <parts-kit-part>'s own in place of the ones of the same name (input, change). */
 export type PartElementEventMap = Omit<HTMLElementEventMap, keyof PartElementEvents> & PartElementEvents;
 /**
  * <parts-kit-part>: a catalog part as an element. Its `type` attribute is the part's id and its other attributes are
- * the part's options. The parts a person operates (buttons, knobs, switches, the joystick, keypad, remote and dialer)
+ * the part's options. The parts a person operates (buttons, knobs, switches, the joystick, keypad and remote)
  * work by pointer and keyboard, unless the element has the `static` attribute.
  */
 export interface PartElement extends HTMLElement {
@@ -388,21 +385,6 @@ export interface JoystickGeometry {
   readonly y: number;
   readonly cx: number;
   readonly cy: number;
-}
-/** The rotary dialer's wheel as its `dial` hook carries it (dialGeometry), in drawing pixels and in degrees from +x towards +y, clockwise on screen. */
-export interface DialGeometry {
-  /** The wheel's centre. */
-  readonly cx: number;
-  readonly cy: number;
-  /** The radius of the ring the finger holes sit on, and of each hole. */
-  readonly ring: number;
-  readonly holeRadius: number;
-  /** The holes' angles at rest, for the digits 1 to 9 then 0. */
-  readonly holes: readonly number[];
-  /** The finger stop's angle. */
-  readonly stop: number;
-  /** How far the wheel is turned now. */
-  readonly angle: number;
 }
 export interface PartsKit {
   /** Every part the kit draws, in families, with the options each one takes. */
@@ -484,12 +466,6 @@ export interface PartsKit {
   dipLeverIndex(hook: string | null | undefined): number | undefined;
   /** The 21-key IR remote's key name (`0`..`9`, `up`, `down`, `prev`, `next`, `play`, `vol-up`, `vol-down`) for a keyboard key, or undefined. */
   remoteKeyForKeyboard(key: string): string | undefined;
-  /** The rotary dialer's geometry from its `dial` hook, or undefined when the element does not carry it. */
-  dialGeometry(dial: Element | null | undefined): DialGeometry | undefined;
-  /** The digit whose finger hole holds drawing point (x, y), allowing `reach` pixels past its edge, or undefined. */
-  dialDigitAt(geometry: DialGeometry, x: number, y: number, reach?: number): number | undefined;
-  /** How far the wheel turns, clockwise in degrees, to bring a digit's hole to the finger stop. */
-  dialTravel(geometry: Pick<DialGeometry, 'holes' | 'stop'>, digit: number): number;
   /** 9.6: 0.1 inch in CSS pixels at 96 dpi. */
   readonly PITCH: number;
   readonly BATTERY_HOLDERS: Readonly<Record<BatteryCells, Readonly<{ label: string; cells: number; voltage: number; d: number; l: number; chemistry: string }>>>;
@@ -563,7 +539,6 @@ export interface PartsKit {
   joystick(props?: JoystickProps): Artwork;
   keypad(props?: KeypadProps): Artwork;
   irRemote(props?: IrRemoteProps): Artwork;
-  rotaryDialer(props?: RotaryDialerProps): Artwork;
   sensorModuleTemplate(props?: SensorModuleProps): Artwork;
   /** The comparator sensor boards sensorModule draws for 'ldr', 'flame', 'mic' and 'cylinder'. */
   comparatorBoardTemplate(props: SensorModuleProps & { micMm?: number }): Artwork;

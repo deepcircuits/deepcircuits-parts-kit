@@ -1,6 +1,6 @@
 {
   "name": "@deepcircuits/parts-kit",
-  "version": "0.3.0-rc.1",
+  "version": "0.3.0-rc.2",
   "description": "Original electronic part artwork as SVG generators: physical parts on a shared 0.1-inch (2.54 mm) breadboard scale, with pins, materials and state hooks.",
   "keywords": [
     "electronics",

@@ -9,6 +9,10 @@ import {
   multimeter,
   snapBattery,
   hx711Board,
+  oledBreakout,
+  muxBreakout,
+  ledStrip,
+  stepper,
   touchSensor,
   multiRelayModule,
 } from '../src/index.js';
@@ -35,6 +39,35 @@ function size(id, width, height, tag = 'board', art = drawPart(id)) {
 }
 size('pico-class-board', 21, 50.8);
 size('esp32-dev-board-38-pin', 27.94, 48.26);
+size('oled-0-96in-spi', 38, 28.5);
+const oled = oledBreakout();
+near(mm(oled.pins[0].x), 10.11, 'OLED data header inset');
+near(mm(oled.pins[0].y), 3.07, 'OLED header row');
+size('analog-multiplexer-16-channel', 40.64, 17.78);
+const mux = muxBreakout().pins;
+assert.deepEqual(mux.slice(8).sort((a, b) => a.x - b.x).map(p => p.name), Array.from({ length: 16 }, (_, i) => 'C' + (15 - i)));
+near(mm(mux[0].y - mux[8].y), 15.24, 'mux rows');
+size('biaxial-stepper', 64, 35, 'body');
+const gauge = stepper({ biaxial: true }).svg;
+const housing = gauge.match(/data-part="body"><rect [^>]+>/)[0];
+for (const rotor of ['rotor', 'rotor-2']) {
+  const shaft = gauge.match(new RegExp('<g [^>]*data-hook="' + rotor + '"[^>]*>'))[0];
+  near(mm(attr(shaft, 'data-cx') - attr(housing, 'x')), 22.5, rotor + ' inset');
+  near(mm(attr(shaft, 'data-cy') - attr(housing, 'y')), 17.5, rotor + ' centre');
+}
+for (const pixels of [1, 8, 144]) {
+  size('addressable-led-strip', pixels * 1000 / 144, 12, 'board', ledStrip({ pixels }));
+}
+for (const [generate, options, width, height, x, y] of [
+  [oledBreakout, {}, 101.76, 105.6, 17.28, 5.76],
+  [muxBreakout, {}, 182.4, 69.12, 57.6, 63.36],
+  [ledStrip, {}, 278.4, 38.4, 0, 9.6],
+  [stepper, { biaxial: true }, 172.8, 189.63, 52.8, 183.87],
+]) {
+  const old = generate({ ...options, frame: 'legacy' });
+  assert.deepEqual([old.width, old.height, old.pins[0].x, old.pins[0].y], [width, height, x, y]);
+  assert.deepEqual(old.pins.map(p => p.name), generate(options).pins.map(p => p.name));
+}
 size('gas-sensor', 20, 32);
 size('time-of-flight-sensor', 25, 10.7);
 size('time-of-flight-sensor', 4.4, 2.4, 'chip');

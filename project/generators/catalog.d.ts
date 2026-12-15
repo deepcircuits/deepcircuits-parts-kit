@@ -390,10 +390,6 @@ export interface PartOptionsById {
   "ir-remote": {
     /** Key held. Default "". */ pressed?: "" | "power" | "vol-up" | "func-stop" | "prev" | "play" | "next" | "down" | "vol-down" | "up" | "0" | "eq" | "st-rept" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
   };
-  /** Rotary dialer: rotaryDialer. */
-  "rotary-dialer": {
-    /** Dial. 0 to 324 °. Default 0. */ angle?: number;
-  };
   /** LED, 5 mm: led. */
   "led-5-mm": {
     /** Burned out. Default false. */ failed?: boolean;

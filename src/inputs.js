@@ -1,4 +1,4 @@
-/** Parts a person operates: buttons, potentiometers (rotary and slide), switches, the rotary encoder, joystick, keypad, IR remote and rotary dialer. */
+/** Parts a person operates: buttons, potentiometers (rotary and slide), switches, the rotary encoder, joystick, keypad and IR remote. */
 import {
   PIN_LABEL,
   art,
@@ -704,107 +704,6 @@ export function irRemote(props) {
     });
   });
   return art(w, h, `IR remote${pressed ? `, ${pressed} pressed` : ''}`, s, []);
-}
-
-/**
- * A rotary dialer: an ivory base, the black finger wheel (dial, turned
- * while dialling) with its ten holes over the printed digits, the finger
- * stop, and three pads at the bottom (GND, DIAL, PULSE). As on a telephone
- * dial, 1 sits just counterclockwise of the stop and the digits run on
- * counterclockwise to 0, so a digit's hole travels further to the stop the
- * higher it counts. The wheel carries its geometry: data-ring and
- * data-hole-radius, data-hole-angles (1 to 9 then 0, degrees clockwise from
- * +x at rest) and data-stop (the stop's angle).
- */
-export function rotaryDialer(props) {
-  props = props || {};
-  const T = tokens();
-  const p = T.pitch;
-  const w = 27 * p;
-  const h = 30 * p;
-  let s = '';
-  const cx = 13.5 * p;
-  const cy = 13.5 * p;
-  const R = 11.2 * p;
-  const angle = Number(props.angle) || 0;
-  s += tag(
-    'body',
-    rect(
-      T['board-inset'],
-      T['board-inset'],
-      w - 2 * T['board-inset'],
-      h - 2 * T['board-inset'],
-      T['plastic-white'],
-      Object.assign({ rx: 2.4 * p }, edge(T, T['plastic-white-edge'])),
-    ),
-  );
-  s += bevel(T, 0.8 * p, 0.8 * p, w - 1.6 * p, h - 1.6 * p, 2.0, 2.0 * p);
-  s += circle(cx, cy, R + 0.6 * p, T['plastic-white-edge'], { 'fill-opacity': 0.35 });
-  // The finger wheel: ten holes, 1 to 0 counterclockwise from the right, each digit printed on the wheel inside its hole, so the digits turn with it.
-  const holeR = 1.55 * p;
-  const ring = 8.3 * p;
-  let holes = '';
-  let digits = '';
-  const angles = [];
-  // The stop's angle: the middle of the bar drawn below.
-  const stop = (Math.atan2(0.785, 0.885) * 180) / Math.PI;
-  for (let i = 0; i < 10; i++) {
-    angles.push(r2((((-30 - i * 28) % 360) + 360) % 360));
-    const a = ((-30 - i * 28) * Math.PI) / 180;
-    const hx = cx + Math.cos(a) * ring;
-    const hy = cy + Math.sin(a) * ring;
-    const dx = cx + Math.cos(a) * (ring - 2.6 * p);
-    const dy = cy + Math.sin(a) * (ring - 2.6 * p);
-    digits += text(dx, dy + 4.3, String((i + 1) % 10), 12, T['plastic-white'], { 'font-weight': 700 });
-    holes += `M${r2(hx - holeR)} ${r2(hy)}a${r2(holeR)} ${r2(holeR)} 0 1 0 ${r2(2 * holeR)} 0a${r2(holeR)} ${r2(holeR)} 0 1 0 ${r2(-2 * holeR)} 0z`;
-  }
-  const disc = `M${r2(cx - R)} ${r2(cy)}a${r2(R)} ${r2(R)} 0 1 0 ${r2(2 * R)} 0a${r2(R)} ${r2(R)} 0 1 0 ${r2(-2 * R)} 0z`;
-  s += el(
-    'g',
-    {
-      'data-hook': 'dial',
-      'data-part': 'dial',
-      'data-cx': r2(cx),
-      'data-cy': r2(cy),
-      'data-angle': r2(angle),
-      'data-ring': r2(ring),
-      'data-hole-radius': r2(holeR),
-      'data-hole-angles': angles.join(' '),
-      'data-stop': r2(stop),
-      transform: `rotate(${r2(angle)} ${r2(cx)} ${r2(cy)})`,
-    },
-    path(disc + holes, T['plastic-black'], {
-      'fill-rule': 'evenodd',
-      stroke: T['plastic-black-edge'],
-      'stroke-width': T['stroke-outline'],
-    }) +
-      path(holes, 'none', { stroke: T['plastic-grey'], 'stroke-width': 1.8 }) +
-      circle(cx, cy, R - 2, 'none', { stroke: T['plastic-grey'], 'stroke-width': 1.2 }) +
-      digits +
-      circle(cx, cy, 2.4 * p, T.metal, edge(T, T['metal-edge'])) +
-      circle(cx, cy, 1.0 * p, T['plastic-black'], edge(T, T['metal-edge'], T['stroke-fine'])),
-  );
-  s += path(`M${r2(cx + R * 0.72)} ${r2(cy + R * 0.95)}L${r2(cx + R * 1.05)} ${r2(cy + R * 0.62)}`, 'none', {
-    stroke: T.metal,
-    'stroke-width': 0.55 * p,
-    'stroke-linecap': 'round',
-  });
-  s += path(`M${r2(cx + R * 0.72)} ${r2(cy + R * 0.95)}L${r2(cx + R * 1.05)} ${r2(cy + R * 0.62)}`, 'none', {
-    stroke: T['metal-edge'],
-    'stroke-width': T['stroke-fine'],
-  });
-  const hdr = header({
-    x: cx - p,
-    y: h - 0.8 * p,
-    labels: props.pins || ['GND', 'DIAL', 'PULSE'],
-    kind: 'pad',
-    side: 'above',
-    silk: T['plastic-black'],
-    size: PIN_LABEL,
-    rotate: true,
-  });
-  s += hdr.svg;
-  return art(w, h, 'Rotary dialer', s, hdr.pins);
 }
 
 /**

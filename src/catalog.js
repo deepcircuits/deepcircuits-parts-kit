@@ -211,7 +211,6 @@ const PARTS = [
   ['keypad-4x4', 'Keypad, 4×4', 'input', 'keypad', null, ['membrane keypad', 'matrix keypad']],
   ['dip-switch-8-way', 'DIP switch, 8-way', 'input', 'dipSwitch', { count: 8 }, ['switch bank']],
   ['ir-remote', 'IR remote', 'input', 'irRemote', null, ['infrared remote']],
-  ['rotary-dialer', 'Rotary dialer', 'input', 'rotaryDialer', null, ['telephone dial']],
   ['led-5-mm', 'LED, 5 mm', 'output', 'led', null, ['light-emitting diode']],
   ['rgb-led', 'RGB LED', 'output', 'rgbLed', null, ['common cathode']],
   ['led-bar-graph', 'LED bar graph', 'output', 'ledBarGraph', null, ['10-segment']],

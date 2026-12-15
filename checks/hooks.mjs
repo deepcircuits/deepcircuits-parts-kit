@@ -35,7 +35,6 @@ const REQUIRED_HOOKS = [
   ['joystick', undefined, ['stick', 'cap']],
   ['keypad-4x4', undefined, ['key-1-1', 'key-1-4', 'key-4-1', 'key-4-4']],
   ['ir-remote', undefined, ['key-power', 'key-play', 'key-vol-up', 'key-vol-down', 'key-0', 'key-9']],
-  ['rotary-dialer', undefined, ['dial']],
   ['servo', undefined, ['horn']],
   ['stepper-motor', undefined, ['rotor']],
   ['biaxial-stepper', undefined, ['rotor', 'rotor-2']],

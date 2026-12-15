@@ -1,7 +1,6 @@
 /**
  * The geometry and key maps the input parts are operated by, for a host that handles the pointer itself: potentiometers
- * (rotary and slide), the rotary encoder, the joystick, the 4×4 keypad, the DIP switch, the IR remote and the rotary
- * dialer. <parts-kit-part> works by the same functions (elementControls.js). Points are in the drawing's pixels and
+ * (rotary and slide), the rotary encoder, the joystick, the 4×4 keypad, the DIP switch, and the IR remote. <parts-kit-part> works by the same functions (elementControls.js). Points are in the drawing's pixels and
  * angles in degrees from +x towards +y, clockwise on screen.
  */
 
@@ -153,45 +152,4 @@ export function dipLeverIndex(hook) {
 export function remoteKeyForKeyboard(key) {
   if (typeof key !== 'string') return undefined;
   return /^[0-9]$/.test(key) ? key : REMOTE_KEYS[key];
-}
-
-/** The geometry the rotary dialer writes on its wheel (`dial`): centre, hole ring, holes for 1 to 9 then 0, stop. */
-export function dialGeometry(dial) {
-  if (!dial) return undefined;
-  const holes = (dial.getAttribute('data-hole-angles') ?? '').trim().split(/\s+/).map(Number);
-  const geometry = {
-    cx: data(dial, 'data-cx'),
-    cy: data(dial, 'data-cy'),
-    ring: data(dial, 'data-ring'),
-    holeRadius: data(dial, 'data-hole-radius'),
-    stop: data(dial, 'data-stop'),
-    angle: data(dial, 'data-angle') || 0,
-    holes,
-  };
-  const numbers = [geometry.cx, geometry.cy, geometry.ring, geometry.holeRadius, geometry.stop, ...holes];
-  return holes.length === 10 && numbers.every(Number.isFinite) ? geometry : undefined;
-}
-
-/** The digit whose finger hole holds a drawing point, allowing `reach` past its edge, or undefined. */
-export function dialDigitAt(geometry, x, y, reach = 0) {
-  let digit;
-  let nearest = Infinity;
-  geometry.holes.forEach((degrees, index) => {
-    const radians = ((degrees + geometry.angle) * Math.PI) / 180;
-    const distance = Math.hypot(
-      x - (geometry.cx + Math.cos(radians) * geometry.ring),
-      y - (geometry.cy + Math.sin(radians) * geometry.ring),
-    );
-    if (distance <= geometry.holeRadius + reach && distance < nearest) {
-      nearest = distance;
-      digit = (index + 1) % 10;
-    }
-  });
-  return digit;
-}
-
-/** How far the wheel turns, clockwise, to bring a digit's hole to the finger stop. */
-export function dialTravel(geometry, digit) {
-  const at = geometry.holes[(digit + 9) % 10];
-  return (((geometry.stop - at) % 360) + 360) % 360;
 }

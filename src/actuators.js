@@ -167,60 +167,101 @@ export function stepper(props) {
   const angle2 = Number(props.angle2) || 0;
   const names =
     props.pins || (biaxial ? ['A1-', 'A1+', 'B1+', 'B1-', 'A2-', 'A2+', 'B2+', 'B2-'] : ['A-', 'A+', 'B+', 'B-']);
-  const bw = frame * mm;
+  const gauge = biaxial && props.frame !== 'legacy';
+  const bw = (gauge ? 64 : frame) * mm;
+  const bh = gauge ? 35 * mm : bw;
   const w = Math.ceil((bw + 1.2 * p) / p) * p;
   const bx = (w - bw) / 2;
   const by = 0.5 * p;
-  const h = by + bw + 2.6 * p;
-  const cx = w / 2;
-  const cy = by + bw / 2;
+  const h = by + bh + 2.6 * p;
+  const cx = gauge ? bx + 22.5 * mm : w / 2;
+  const cy = by + bh / 2;
   let s = '';
-  s += tag(
-    'body',
-    rect(bx, by, bw, bw, T['plastic-black'], Object.assign({ rx: 0.1 * bw }, edge(T, T['plastic-black-edge']))),
-  );
-  s += rect(
-    bx + 0.06 * bw,
-    by + 0.06 * bw,
-    0.88 * bw,
-    0.88 * bw,
-    T.metal,
-    Object.assign({ rx: 0.06 * bw }, edge(T, T['metal-edge'], T['stroke-detail'])),
-  );
-  s +=
-    bevel(T, bx + 0.06 * bw, by + 0.06 * bw, 0.88 * bw, 0.88 * bw, 2.2, 0.06 * bw) +
-    rect(bx + 0.06 * bw + 0.7, by + 0.06 * bw + 0.7, 0.88 * bw - 1.4, 0.88 * bw - 1.4, sheen('metal'), {
-      rx: 0.06 * bw,
-      'fill-opacity': 0.5,
+  if (gauge) {
+    // VID28-05 board footprint. The concentric spindle is offset 9.5 mm
+    // from the centre of the capsule, toward the first motor.
+    s += tag('body', rect(bx, by, bw, bh, T['plastic-white'], { rx: bh / 2, ...edge(T, T['metal-edge']) }));
+    s += bevel(T, bx, by, bw, bh, 2.1, bh / 2);
+    s += rect(bx + 1.1 * mm, by + 1.1 * mm, bw - 2.2 * mm, bh - 2.2 * mm, 'none', {
+      rx: bh / 2 - 1.1 * mm,
+      ...edge(T, T['plastic-white-edge'], 0.7),
     });
-  const hole = frame >= 40 ? (31 * mm) / 2 : bw * 0.35;
-  [
-    [-1, -1],
-    [1, -1],
-    [-1, 1],
-    [1, 1],
-  ].forEach(c => {
-    const x = cx + c[0] * hole;
-    const y = cy + c[1] * hole;
-    s += circle(x, y, Math.min(2.2 * mm, 0.08 * bw), T['metal-edge'], edge(T, T['plastic-white'], 0.65));
-    s += circle(x, y, 1.5 * mm, T.hole, edge(T, T['lead-edge'], T['stroke-detail']));
-  });
-  const boss = Math.min(11 * mm, 0.38 * bw);
-  s +=
-    circle(cx, cy, boss, T['metal-edge'], edge(T, T['lead-edge'], T['stroke-detail'])) +
-    circle(cx, cy, boss - 1.8, T.metal) +
-    circle(cx, cy, boss - 1.8, sheen('metal')) +
-    circle(cx, cy, 6 * mm, T['lead-edge'], edge(T, T['metal-edge'], 1.2)) +
-    circle(cx, cy, 5.1 * mm, T['plastic-black'], edge(T, T['plastic-black-edge'], T['stroke-detail'])) +
-    circle(cx, cy, 3.55 * mm, T['metal-edge']) +
-    circle(cx, cy, 3.55 * mm, sheen('metal'));
+    for (const [x, y, d] of [
+      [7, 8.5, 3],
+      [57, 8.5, 3],
+      [32, 29.5, 3],
+      [32, 2.4, 3.5],
+      [32, 32.6, 3.5],
+    ]) {
+      s += circle(bx + x * mm, by + y * mm, (mm * d) / 2, T['plastic-grey'], edge(T, T['metal-edge'], 0.65));
+      s += circle(
+        bx + x * mm,
+        by + y * mm,
+        (mm * d) / 2 - 1.6,
+        T['plastic-white'],
+        edge(T, T['plastic-white-edge'], 0.55),
+      );
+    }
+    for (const x of [12.62, 20.38, 43.62, 51.38])
+      for (const y of [6.07, 28.93]) {
+        s += circle(bx + x * mm, by + y * mm, 1.25 * mm, T['plastic-grey'], edge(T, T['plastic-white-edge'], 0.55));
+        s += circle(bx + x * mm, by + y * mm, 0.47 * mm, T.metal, edge(T, T['metal-edge'], 0.6));
+      }
+    s += text(bx + 46 * mm, cy, 'VID28-05', 7.5, T['plastic-black'], { 'font-weight': 600 });
+    s += text(bx + 46 * mm, cy + 7, 'DUAL SHAFT', PIN_LABEL + 1, T['plastic-black']);
+    s += circle(cx, cy, 5 * mm, T.metal, edge(T, T['metal-edge']));
+    s += circle(cx, cy, 4.5 * mm, T['plastic-black'], edge(T, T['lead-edge'], 0.7));
+  } else {
+    s += tag(
+      'body',
+      rect(bx, by, bw, bw, T['plastic-black'], Object.assign({ rx: 0.1 * bw }, edge(T, T['plastic-black-edge']))),
+    );
+    s += rect(
+      bx + 0.06 * bw,
+      by + 0.06 * bw,
+      0.88 * bw,
+      0.88 * bw,
+      T.metal,
+      Object.assign({ rx: 0.06 * bw }, edge(T, T['metal-edge'], T['stroke-detail'])),
+    );
+    s +=
+      bevel(T, bx + 0.06 * bw, by + 0.06 * bw, 0.88 * bw, 0.88 * bw, 2.2, 0.06 * bw) +
+      rect(bx + 0.06 * bw + 0.7, by + 0.06 * bw + 0.7, 0.88 * bw - 1.4, 0.88 * bw - 1.4, sheen('metal'), {
+        rx: 0.06 * bw,
+        'fill-opacity': 0.5,
+      });
+    const hole = frame >= 40 ? (31 * mm) / 2 : bw * 0.35;
+    [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ].forEach(c => {
+      const x = cx + c[0] * hole;
+      const y = cy + c[1] * hole;
+      s += circle(x, y, Math.min(2.2 * mm, 0.08 * bw), T['metal-edge'], edge(T, T['plastic-white'], 0.65));
+      s += circle(x, y, 1.5 * mm, T.hole, edge(T, T['lead-edge'], T['stroke-detail']));
+    });
+    const boss = Math.min(11 * mm, 0.38 * bw);
+    s +=
+      circle(cx, cy, boss, T['metal-edge'], edge(T, T['lead-edge'], T['stroke-detail'])) +
+      circle(cx, cy, boss - 1.8, T.metal) +
+      circle(cx, cy, boss - 1.8, sheen('metal')) +
+      circle(cx, cy, 6 * mm, T['lead-edge'], edge(T, T['metal-edge'], 1.2)) +
+      circle(cx, cy, 5.1 * mm, T['plastic-black'], edge(T, T['plastic-black-edge'], T['stroke-detail'])) +
+      circle(cx, cy, 3.55 * mm, T['metal-edge']) +
+      circle(cx, cy, 3.55 * mm, sheen('metal'));
+  }
   // The D-flat is part of the rotating metal, with a dark edge against the fixed bearing.
-  const shaft =
-    path(
-      `M${r2(cx - 1.5 * mm)} ${r2(cy - 2 * mm)}h${r2(3 * mm)}A${r2(2.5 * mm)} ${r2(2.5 * mm)} 0 1 1 ${r2(cx - 1.5 * mm)} ${r2(cy - 2 * mm)}Z`,
-      T['chip-print'],
-      edge(T, T['lead-edge'], 0.9),
-    ) + line(cx, cy - 1.75 * mm, cx, cy - 0.4 * mm, T['lead-edge'], 1.5);
+  const shaft = gauge
+    ? circle(cx, cy, 1.6 * mm, T.metal, edge(T, T['lead-edge'], 0.7)) +
+      circle(cx, cy, 1.2 * mm, sheen('metal')) +
+      line(cx, cy - 1.35 * mm, cx, cy, T['plastic-black'], 1)
+    : path(
+        `M${r2(cx - 1.5 * mm)} ${r2(cy - 2 * mm)}h${r2(3 * mm)}A${r2(2.5 * mm)} ${r2(2.5 * mm)} 0 1 1 ${r2(cx - 1.5 * mm)} ${r2(cy - 2 * mm)}Z`,
+        T['chip-print'],
+        edge(T, T['lead-edge'], 0.9),
+      ) + line(cx, cy - 1.75 * mm, cx, cy - 0.4 * mm, T['lead-edge'], 1.5);
   if (biaxial) {
     const outerPtr = pointer
       ? path(
@@ -286,7 +327,7 @@ export function stepper(props) {
   }
   // The wires out of the bottom edge to the header.
   const hdr = header({
-    x: r2(cx - ((names.length - 1) * p) / 2),
+    x: r2(w / 2 - ((names.length - 1) * p) / 2),
     y: h - 0.6 * p,
     labels: names,
     kind: 'leg',
@@ -296,12 +337,12 @@ export function stepper(props) {
     rotate: names.length > 4,
   });
   const cols = [T['band-blue'], T['band-red'], T['band-green'], T['band-black']];
-  const exitY = by + bw - 2;
+  const exitY = by + bh - 2;
   // Separate the two winding bundles. Both control points stay between
   // the exit and the label so even the short eight-wire run never doubles back.
   hdr.pins.forEach((pn, i) => {
-    const bank = names.length === 8 ? Math.sign(pn.x - cx) * 2 * p : 0;
-    const start = r2(cx + bank + (pn.x - cx - bank) * 0.46);
+    const bank = names.length === 8 ? Math.sign(pn.x - w / 2) * (gauge ? 5 : 2) * p : 0;
+    const start = r2(w / 2 + bank + (pn.x - w / 2 - bank) * 0.46);
     const end = pn.y - (names.length > 4 ? 1.35 : 1.0) * p;
     const halfway = r2((exitY + end) / 2);
     s += insulatedLead(

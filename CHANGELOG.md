@@ -2,6 +2,12 @@
 
 Every change that a user of the package would notice is recorded here, newest first.
 
+## 0.3.0-rc.2 — local release candidate
+
+- Removed the rotary telephone dialer from the catalog, generators, controls, element events and image exports. The rotary encoder remains available.
+- Matched the eight-pin SPI OLED, 16-channel multiplexer, 5050 LED strip and biaxial stepper to the references in the [hardware audit](docs/hardware.md). All 163 physical drawings now have a design or example reference.
+- Preserved pin indexes and added a `legacy` frame on the four named generators for existing circuits.
+
 ## 0.3.0-rc.1 — local release candidate
 
 - Audited all 183 default drawings. The [hardware notes](docs/hardware.md) distinguish manufacturer dimensions, example modules and kit conventions.

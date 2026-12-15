@@ -35,14 +35,14 @@ for (const line of rows) {
     assert.equal(size, '—', id);
     continue;
   }
-  assert.match(source, /^\[(Design|Example|Function)\]\(<https:\/\/[^>]+>\)$/, id);
+  assert.match(source, /^\[(Design|Example)\]\(<https:\/\/[^>]+>\)$/, id);
   const dimensions = size.split(' × ').map(Number);
   assert(dimensions.length === 2 && dimensions.every(d => d > 0), id);
   assert(art.svg.includes('data-part="' + tag + '"'), id + ' missing measured feature');
   physical.push({ id, tag, dimensions, svg: art.svg });
 }
 assert.deepEqual(covered, new Set(CATALOG.map(part => part.id)));
-assert.equal(physical.length, 164);
+assert.equal(physical.length, 163);
 
 // Breadboard contacts are recessed openings. Check each socket, the channel,
 // and the missing sixth position between groups of five on the power rails.
@@ -85,7 +85,6 @@ export async function checkHardware(browser) {
               [
                 'keypad-4x4',
                 'ir-remote',
-                'rotary-dialer',
                 'logic-analyzer',
                 'half-breadboard',
                 'full-breadboard',

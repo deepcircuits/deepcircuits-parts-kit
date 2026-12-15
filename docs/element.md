@@ -48,7 +48,6 @@ The input parts work with the pointer and, once focused by a click or Tab, with 
 | Joystick | Drag the stick, which springs back; click or hold to press | Arrows push it (a quarter of the way with Shift); Space or Enter press it | `x`, `y`, `pressed` |
 | Keypad | Hold a key, or several keys with several fingers | The key's label: 0 to 9, A to D, * and # | `pressed` |
 | IR remote | Hold a key | 0 to 9; Up, Down, Left and Right (previous, next); Space or Enter (play); + and - (volume) | `pressed` |
-| Rotary dialer | Click a finger hole | 0 to 9 | Nothing: the wheel winds round and runs back |
 
 What a person changes is written to the element's attributes, so `button.hasAttribute('pressed')` reads it and CSS can select it. When the part is back at rest, the attribute is removed. Setting an attribute from code redraws the part but fires no event, as with a form control. The element tells assistive technology its role and state (button, switch, slider). `static` turns the controls off.
 
@@ -58,7 +57,6 @@ What a person changes is written to the element's attributes, so `button.hasAttr
 | `change` | A press, drag or key ended with the part in a new state | The options that differ from the start |
 | `press`, `release` | A button or key went down or came up | `{ key }` for a keypad or remote key, `{}` for a part with one button |
 | `turn` | The encoder turned one detent | `{ steps, detent }`: `steps` is 1 clockwise, -1 anticlockwise |
-| `dial` | The dialer's wheel ran back from a digit | `{ digit }` |
 | `draw` | After each drawing | `{ artwork }` |
 
 ## Recipes
@@ -145,15 +143,11 @@ Lists are easier to set from code, with the element's `options` property:
 A host that handles the pointer itself, such as an editor where dragging a part also moves it, can use the same geometry as the element, from `@deepcircuits/parts-kit/controls`:
 
 ```js
-import { knobPosition, detentsTurned, dialGeometry, dialDigitAt, dialTravel } from '@deepcircuits/parts-kit/controls';
+import { knobPosition, detentsTurned } from '@deepcircuits/parts-kit/controls';
 import { findHook } from '@deepcircuits/parts-kit/dom';
 
 const knob = findHook(host, 'knob');
 const position = knobPosition(x - Number(knob.dataset.cx), y - Number(knob.dataset.cy), previous); // 0 to 1
-const { detents, from } = detentsTurned(start, angle); // encoder detents passed since angle `start`
-const wheel = dialGeometry(findHook(host, 'dial'));
-const digit = dialDigitAt(wheel, x, y); // the finger hole under (x, y), or undefined
-const travel = dialTravel(wheel, digit); // degrees the wheel winds to the finger stop
 ```
 
 Points are in the drawing's pixels. Angles are in degrees from +x towards +y, so clockwise on screen is positive.

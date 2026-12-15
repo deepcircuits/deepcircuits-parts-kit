@@ -1120,9 +1120,8 @@ var PartsKit = (() => {
   function mountHole(T, f, x, y, r) {
     return circle(x, y, r + 2.2, "none", { stroke: f.silk, "stroke-width": T["stroke-fine"], "stroke-opacity": 0.85 }) + hole(T, x, y, r);
   }
-  function soicAcross(T, x, y, w, h, nSide, label) {
+  function soicAcross(T, x, y, w, h, nSide, label, pitch = 1.27 * 3.78) {
     let s = "";
-    const pitch = 1.27 * 3.78;
     for (let i = 0; i < nSide; i++) {
       const lx = x + w / 2 + (i - (nSide - 1) / 2) * pitch - 0.8;
       s += rect(lx, y - 3.6, 1.6, 3.6, T.lead, { rx: 0.2 }) + rect(lx, y + h, 1.6, 3.6, T.lead, { rx: 0.2 });
@@ -5448,28 +5447,35 @@ var PartsKit = (() => {
     const f = finish(T, fin);
     const names = props.pins || ["DATA", "CLK", "DC", "RST", "CS", "3V3", "VIN", "GND"];
     const { rotate } = labelRow(T, names, p);
-    const w = 10.6 * p;
-    const h = rotate ? 11 * p : 10.6 * p;
-    const gy = rotate ? 2.3 * p : 1.6 * p;
+    const spi = names.length === 8 && props.frame !== "legacy";
+    const w = spi ? 38 * mm : 10.6 * p;
+    const h = spi ? 28.5 * mm : rotate ? 11 * p : 10.6 * p;
+    const gy = spi ? 6.598 * mm : rotate ? 2.3 * p : 1.6 * p;
     let s = "";
     s += board({
       width: w,
       height: h,
       finish: fin,
-      holes: true,
-      mark: { x: w - 2.4 * p, y: h - 1.15 * p, size: 0.6 * p }
+      holes: !spi,
+      mark: spi ? { x: w - 4.4 * mm, y: h / 2, size: 1.8 * mm } : { x: w - 2.4 * p, y: h - 1.15 * p, size: 0.6 * p }
     });
+    if (spi) {
+      for (const x of [3, 35]) for (const y of [3, 25.5]) s += hole(T, x * mm, y * mm, 1.25 * mm, 1.4);
+    }
     const hdr = header({
       x: r2((w - (names.length - 1) * p) / 2),
-      y: 0.6 * p,
-      labels: names,
+      y: spi ? 3.07 * mm : 0.6 * p,
+      count: names.length,
+      labels: spi ? void 0 : names,
+      names,
       kind: "pad",
       side: "below",
       silk: f.silk,
       size: PIN_LABEL,
       rotate
     });
-    hdr.pins.forEach((pn) => {
+    hdr.pins.forEach((pn, index) => {
+      if (spi) s += text(pn.x, (index % 2 ? 5.65 : 1.52) * mm, pn.name, PIN_LABEL, f.silk);
       s += trace(T, fin, [
         [pn.x, pn.y],
         [pn.x, gy + 0.6 * p]
@@ -5477,15 +5483,15 @@ var PartsKit = (() => {
     });
     const gw = 26.7 * mm;
     const gh = 19.26 * mm;
-    const gx = (w - gw) / 2;
+    const gx = (w - gw) / 2 + (spi ? 0.052 * mm : 0);
     s += flexTab(T, w / 2 - 5 * mm, gy + gh - 0.5, 10 * mm, 0.45 * p + 0.5);
     s += tag("body", rect(gx, gy, gw, gh, T.bezel, Object.assign({ rx: 1 }, edge(T, T["plastic-black-edge"]))));
     s += rect(gx + 1.5, gy + gh - 2.6 * mm - 1.5, gw - 3, 2.6 * mm, T["plastic-black"], { rx: 0.6 });
     s += rect(gx + 1.5, gy + 1.5, gw - 3, 0.6 * mm, "#ffffff", { "fill-opacity": 0.12 });
-    const ww = 21.74 * mm;
-    const wh = 10.86 * mm;
+    const ww = (spi ? 21.744 : 21.74) * mm;
+    const wh = (spi ? 10.864 : 10.86) * mm;
     const wx = gx + (gw - ww) / 2;
-    const wy = gy + 1.4 * mm;
+    const wy = gy + (spi ? 2.1 : 1.4) * mm;
     s += bevel(T, gx, gy, gw, gh, 1.4, 1) + glassRim(T, wx, wy, ww, wh);
     s += rect(wx, wy, ww, wh, T.glass, { "data-hook": "display", "data-width": 128, "data-height": 64, rx: 0.5 });
     s += screenPicture(props, wx, wy, ww, wh, T["readout-text"]);
@@ -6242,37 +6248,53 @@ var PartsKit = (() => {
     const mm = p / 2.54;
     const n = Math.max(1, Math.min(LED_STRIP_MAX_PIXELS, Math.floor(Number(props.pixels) || 8)));
     const kind = STRIP_SIZES[props.pixelSize] || STRIP_SIZES["5050"];
-    const step = kind.step * p;
+    const standard = kind.size === 5 && props.frame !== "legacy";
+    const step = standard ? 1e3 / 144 * mm : kind.step * p;
     const k = kind.size / 5;
     const round = props.pixelShape === "round" || props.pixelShape === "circle";
-    const w = Math.ceil((4.8 * p + n * step) / p) * p;
-    const h = 4 * p;
+    const w = Math.ceil(((standard ? 2.4 * mm : 4.8 * p) + n * step) / p) * p;
+    const h = standard ? 12 * mm : 4 * p;
+    const cy = h / 2;
+    const start = standard ? (w - n * step) / 2 : 0;
+    const inset = start + T["board-inset"];
     let s = "";
     const colors = props.colors || [];
     s += tag(
       "board",
       rect(
+        inset,
         T["board-inset"],
-        T["board-inset"],
-        w - 2 * T["board-inset"],
+        w - 2 * inset,
         h - 2 * T["board-inset"],
         T["plastic-black"],
         Object.assign({ rx: 1.5 }, edge(T, T["plastic-black-edge"]))
       )
     );
-    s += bevel(T, T["board-inset"], T["board-inset"], w - 2 * T["board-inset"], h - 2 * T["board-inset"], 1.6);
+    s += bevel(T, inset, T["board-inset"], w - 2 * inset, h - 2 * T["board-inset"], 1.6);
+    if (standard) {
+      s += text(start + 3.45 * mm, 2.2 * mm, "DIN", PIN_LABEL, T.silk);
+      s += text(w - start - 3.45 * mm, h - 1.05 * mm, "DOUT", PIN_LABEL, T.silk);
+      if (n > 1) {
+        s += text(w - start - step / 2, 2.2 * mm, "+", PIN_LABEL + 1, T.silk);
+        s += text(start + step / 2, h - 1.05 * mm, "−", PIN_LABEL + 1, T.silk);
+      }
+    }
     const inNames = ["VDD", "DIN", "VSS"];
     const outNames = ["VDD", "DOUT", "VSS"];
     const pins = [];
     [0, 1, 2].forEach((i) => {
-      const y = (i + 1) * p;
-      s += tag("pad", rect(0, y - 0.3 * p, 0.9 * p, 0.6 * p, T.pad, { rx: 1 })) + text(1.1 * p, y + 1.4, inNames[i], PIN_LABEL, T.silk, { "text-anchor": "start" });
-      s += tag("pad", rect(w - 0.9 * p, y - 0.3 * p, 0.9 * p, 0.6 * p, T.pad, { rx: 1 })) + text(w - 1.1 * p, y + 1.4, outNames[i], PIN_LABEL, T.silk, { "text-anchor": "end" });
+      const y = cy + (i - 1) * p;
+      if (standard) {
+        for (const x of [0, w - start - 0.75 * mm])
+          s += tag("pad", rect(x, y - 0.28 * p, start + 0.75 * mm, 0.56 * p, T.pad, { rx: 0.7 }));
+      } else {
+        s += tag("pad", rect(0, y - 0.3 * p, 0.9 * p, 0.6 * p, T.pad, { rx: 1 })) + text(1.1 * p, y + 1.4, inNames[i], PIN_LABEL, T.silk, { "text-anchor": "start" });
+        s += tag("pad", rect(w - 0.9 * p, y - 0.3 * p, 0.9 * p, 0.6 * p, T.pad, { rx: 1 })) + text(w - 1.1 * p, y + 1.4, outNames[i], PIN_LABEL, T.silk, { "text-anchor": "end" });
+      }
       pins.push({ name: inNames[i], x: 0, y });
     });
     for (let i = 0; i < n; i++) {
       const cx = (w - n * step) / 2 + (i + 0.5) * step;
-      const cy = 2 * p;
       const c = colors[i] || null;
       const pc = pixelColor(T, c);
       const L = shine(pc.level);
@@ -6291,19 +6313,32 @@ var PartsKit = (() => {
       s += el("g", { "data-pixel": i, "data-lit": pc.level > 0 ? "true" : "false" }, g);
       if (i < n - 1) {
         const xb = cx + step / 2;
-        if (step >= 3 * p) {
+        if (standard || step >= 3 * p) {
           s += path(`M${r2(xb)} ${r2(T["board-inset"] + 1)}V${r2(h - T["board-inset"] - 1)}`, "none", {
             stroke: T.silk,
             "stroke-width": T["stroke-fine"],
             "stroke-opacity": 0.5,
             "stroke-dasharray": "1.2 1.2"
           });
-          [1, 2, 3].forEach((q) => {
+          [0, 1, 2].forEach((q) => {
             s += tag(
               "pad",
-              rect(xb - 0.5 * p, q * p - 0.25 * p, 0.3 * p, 0.5 * p, T.pad, { rx: 0.6 }) + rect(xb + 0.2 * p, q * p - 0.25 * p, 0.3 * p, 0.5 * p, T.pad, { rx: 0.6 })
+              [-1, 1].map(
+                (side) => rect(
+                  xb + side * (standard ? 1.65 : 0.35 * p) - (standard ? 1 : 0.15 * p),
+                  cy + (q - 1) * p - 0.25 * p,
+                  standard ? 2 : 0.3 * p,
+                  0.5 * p,
+                  T.pad,
+                  { rx: 0.6 }
+                )
+              ).join("")
             );
           });
+          if (standard && i % 2 === 0 && i < n - 2) {
+            const x = cx + step;
+            s += path(`M${r2(x - 3)} 5h4V3l3 2.7-3 2.7V6.5h-4Z`, T.silk);
+          }
         } else
           s += path(
             `M${r2(xb - 1.6 * k)} ${r2(cy - 1.4 * k)}l${r2(1.6 * k)} ${r2(1.4 * k)}l${r2(-1.6 * k)} ${r2(1.4 * k)}`,
@@ -6312,7 +6347,7 @@ var PartsKit = (() => {
           );
       }
     }
-    pins.push({ name: "VDD.2", x: w, y: p }, { name: "DOUT", x: w, y: 2 * p }, { name: "VSS.2", x: w, y: 3 * p });
+    pins.push({ name: "VDD.2", x: w, y: cy - p }, { name: "DOUT", x: w, y: cy }, { name: "VSS.2", x: w, y: cy + p });
     return art(w, h, `${n}-pixel WS2812 strip`, s, pins);
   }
   function formatMilliamps(amps) {
@@ -8119,29 +8154,28 @@ var PartsKit = (() => {
     const mm = p / 2.54;
     const fin = props.finish || "purple";
     const f = finish(T, fin);
-    const w = 19 * p;
-    const h = 7.2 * p;
+    const legacy = props.frame === "legacy";
+    const w = (legacy ? 19 : 16) * p;
+    const h = (legacy ? 7.2 : 7) * p;
+    const inset = (legacy ? 0.6 : 0.5) * p;
     let s = "";
     s += board({ width: w, height: h, finish: fin, holes: false });
-    [
-      [0.9 * p, h / 2],
-      [w - 0.9 * p, h / 2]
-    ].forEach((c) => {
-      s += hole(T, c[0], c[1], T["mount-hole-radius"]);
-    });
+    for (const x of [legacy ? 0.9 * p : p, w - (legacy ? 0.9 * p : p)]) {
+      s += hole(T, x, legacy ? h / 2 : h - p, legacy ? T["mount-hole-radius"] : 1.651 * mm);
+    }
     const channels = Array.from({ length: 16 }, (_, i) => `C${i}`);
     const top = header({
-      x: 2 * p,
-      y: 0.6 * p,
-      labels: channels,
+      x: legacy ? 2 * p : inset,
+      y: inset,
+      labels: legacy ? channels : channels.reverse(),
       kind: "pad",
       side: "below",
       silk: f.silk,
       size: PIN_LABEL
     });
     const bottom = header({
-      x: 6 * p,
-      y: 6.6 * p,
+      x: legacy ? 6 * p : 4.5 * p,
+      y: 6 * p + inset,
       labels: ["SIG", "S3", "S2", "S1", "S0", "EN", "VCC", "GND"],
       kind: "pad",
       side: "above",
@@ -8162,6 +8196,19 @@ var PartsKit = (() => {
       });
     });
     s += top.svg + bottom.svg;
+    if (!legacy) {
+      const cx = w / 2, cy = h / 2;
+      s += el(
+        "g",
+        { transform: `rotate(90 ${r2(cx)} ${r2(cy)})` },
+        soicAcross(T, cx - 4.25 * mm, cy - 2.5 * mm, 8.5 * mm, 5 * mm, 12, "4067", 0.65 * mm)
+      );
+      s += framed(T, f, "resistor", cx - 6.35 * mm - 2, cy + 2.54 * mm - 4, false);
+      s += framed(T, f, "capacitor", cx + 8.89 * mm - 2, cy + 2.54 * mm - 4, false);
+      s += text(3.3 * p, cy, "16CH", PIN_LABEL + 0.5, f.silk);
+      s += text(w - 3.2 * p, cy, "MUX", PIN_LABEL + 0.5, f.silk);
+      return art(w, h, "CD74HC4067 analog multiplexer breakout", s, [...bottom.pins, ...top.pins.reverse()]);
+    }
     const cw = 15.4 * mm;
     const ch = 7.5 * mm;
     s += soicAcross(T, (w - cw) / 2, (h - ch) / 2, cw, ch, 12, "CD74HC4067");
@@ -11183,89 +11230,6 @@ var PartsKit = (() => {
     });
     return art(w, h, `IR remote${pressed ? `, ${pressed} pressed` : ""}`, s, []);
   }
-  function rotaryDialer(props) {
-    props = props || {};
-    const T = tokens();
-    const p = T.pitch;
-    const w = 27 * p;
-    const h = 30 * p;
-    let s = "";
-    const cx = 13.5 * p;
-    const cy = 13.5 * p;
-    const R = 11.2 * p;
-    const angle = Number(props.angle) || 0;
-    s += tag(
-      "body",
-      rect(
-        T["board-inset"],
-        T["board-inset"],
-        w - 2 * T["board-inset"],
-        h - 2 * T["board-inset"],
-        T["plastic-white"],
-        Object.assign({ rx: 2.4 * p }, edge(T, T["plastic-white-edge"]))
-      )
-    );
-    s += bevel(T, 0.8 * p, 0.8 * p, w - 1.6 * p, h - 1.6 * p, 2, 2 * p);
-    s += circle(cx, cy, R + 0.6 * p, T["plastic-white-edge"], { "fill-opacity": 0.35 });
-    const holeR = 1.55 * p;
-    const ring = 8.3 * p;
-    let holes = "";
-    let digits = "";
-    const angles = [];
-    const stop = Math.atan2(0.785, 0.885) * 180 / Math.PI;
-    for (let i = 0; i < 10; i++) {
-      angles.push(r2(((-30 - i * 28) % 360 + 360) % 360));
-      const a = (-30 - i * 28) * Math.PI / 180;
-      const hx = cx + Math.cos(a) * ring;
-      const hy = cy + Math.sin(a) * ring;
-      const dx = cx + Math.cos(a) * (ring - 2.6 * p);
-      const dy = cy + Math.sin(a) * (ring - 2.6 * p);
-      digits += text(dx, dy + 4.3, String((i + 1) % 10), 12, T["plastic-white"], { "font-weight": 700 });
-      holes += `M${r2(hx - holeR)} ${r2(hy)}a${r2(holeR)} ${r2(holeR)} 0 1 0 ${r2(2 * holeR)} 0a${r2(holeR)} ${r2(holeR)} 0 1 0 ${r2(-2 * holeR)} 0z`;
-    }
-    const disc = `M${r2(cx - R)} ${r2(cy)}a${r2(R)} ${r2(R)} 0 1 0 ${r2(2 * R)} 0a${r2(R)} ${r2(R)} 0 1 0 ${r2(-2 * R)} 0z`;
-    s += el(
-      "g",
-      {
-        "data-hook": "dial",
-        "data-part": "dial",
-        "data-cx": r2(cx),
-        "data-cy": r2(cy),
-        "data-angle": r2(angle),
-        "data-ring": r2(ring),
-        "data-hole-radius": r2(holeR),
-        "data-hole-angles": angles.join(" "),
-        "data-stop": r2(stop),
-        transform: `rotate(${r2(angle)} ${r2(cx)} ${r2(cy)})`
-      },
-      path(disc + holes, T["plastic-black"], {
-        "fill-rule": "evenodd",
-        stroke: T["plastic-black-edge"],
-        "stroke-width": T["stroke-outline"]
-      }) + path(holes, "none", { stroke: T["plastic-grey"], "stroke-width": 1.8 }) + circle(cx, cy, R - 2, "none", { stroke: T["plastic-grey"], "stroke-width": 1.2 }) + digits + circle(cx, cy, 2.4 * p, T.metal, edge(T, T["metal-edge"])) + circle(cx, cy, 1 * p, T["plastic-black"], edge(T, T["metal-edge"], T["stroke-fine"]))
-    );
-    s += path(`M${r2(cx + R * 0.72)} ${r2(cy + R * 0.95)}L${r2(cx + R * 1.05)} ${r2(cy + R * 0.62)}`, "none", {
-      stroke: T.metal,
-      "stroke-width": 0.55 * p,
-      "stroke-linecap": "round"
-    });
-    s += path(`M${r2(cx + R * 0.72)} ${r2(cy + R * 0.95)}L${r2(cx + R * 1.05)} ${r2(cy + R * 0.62)}`, "none", {
-      stroke: T["metal-edge"],
-      "stroke-width": T["stroke-fine"]
-    });
-    const hdr = header({
-      x: cx - p,
-      y: h - 0.8 * p,
-      labels: props.pins || ["GND", "DIAL", "PULSE"],
-      kind: "pad",
-      side: "above",
-      silk: T["plastic-black"],
-      size: PIN_LABEL,
-      rotate: true
-    });
-    s += hdr.svg;
-    return art(w, h, "Rotary dialer", s, hdr.pins);
-  }
   function rotaryEncoder(props) {
     props = props || {};
     const T = tokens();
@@ -11584,7 +11548,6 @@ var PartsKit = (() => {
     panelPotentiometer: () => panelPotentiometer,
     potentiometer: () => potentiometer,
     pushbutton: () => pushbutton,
-    rotaryDialer: () => rotaryDialer,
     rotaryEncoder: () => rotaryEncoder,
     slidePotentiometer: () => slidePotentiometer,
     slideSwitch: () => slideSwitch,
@@ -11715,45 +11678,81 @@ var PartsKit = (() => {
     const angle = Number(props.angle) || 0;
     const angle2 = Number(props.angle2) || 0;
     const names = props.pins || (biaxial ? ["A1-", "A1+", "B1+", "B1-", "A2-", "A2+", "B2+", "B2-"] : ["A-", "A+", "B+", "B-"]);
-    const bw = frame * mm;
+    const gauge = biaxial && props.frame !== "legacy";
+    const bw = (gauge ? 64 : frame) * mm;
+    const bh = gauge ? 35 * mm : bw;
     const w = Math.ceil((bw + 1.2 * p) / p) * p;
     const bx = (w - bw) / 2;
     const by = 0.5 * p;
-    const h = by + bw + 2.6 * p;
-    const cx = w / 2;
-    const cy = by + bw / 2;
+    const h = by + bh + 2.6 * p;
+    const cx = gauge ? bx + 22.5 * mm : w / 2;
+    const cy = by + bh / 2;
     let s = "";
-    s += tag(
-      "body",
-      rect(bx, by, bw, bw, T["plastic-black"], Object.assign({ rx: 0.1 * bw }, edge(T, T["plastic-black-edge"])))
-    );
-    s += rect(
-      bx + 0.06 * bw,
-      by + 0.06 * bw,
-      0.88 * bw,
-      0.88 * bw,
-      T.metal,
-      Object.assign({ rx: 0.06 * bw }, edge(T, T["metal-edge"], T["stroke-detail"]))
-    );
-    s += bevel(T, bx + 0.06 * bw, by + 0.06 * bw, 0.88 * bw, 0.88 * bw, 2.2, 0.06 * bw) + rect(bx + 0.06 * bw + 0.7, by + 0.06 * bw + 0.7, 0.88 * bw - 1.4, 0.88 * bw - 1.4, sheen("metal"), {
-      rx: 0.06 * bw,
-      "fill-opacity": 0.5
-    });
-    const hole2 = frame >= 40 ? 31 * mm / 2 : bw * 0.35;
-    [
-      [-1, -1],
-      [1, -1],
-      [-1, 1],
-      [1, 1]
-    ].forEach((c) => {
-      const x = cx + c[0] * hole2;
-      const y = cy + c[1] * hole2;
-      s += circle(x, y, Math.min(2.2 * mm, 0.08 * bw), T["metal-edge"], edge(T, T["plastic-white"], 0.65));
-      s += circle(x, y, 1.5 * mm, T.hole, edge(T, T["lead-edge"], T["stroke-detail"]));
-    });
-    const boss = Math.min(11 * mm, 0.38 * bw);
-    s += circle(cx, cy, boss, T["metal-edge"], edge(T, T["lead-edge"], T["stroke-detail"])) + circle(cx, cy, boss - 1.8, T.metal) + circle(cx, cy, boss - 1.8, sheen("metal")) + circle(cx, cy, 6 * mm, T["lead-edge"], edge(T, T["metal-edge"], 1.2)) + circle(cx, cy, 5.1 * mm, T["plastic-black"], edge(T, T["plastic-black-edge"], T["stroke-detail"])) + circle(cx, cy, 3.55 * mm, T["metal-edge"]) + circle(cx, cy, 3.55 * mm, sheen("metal"));
-    const shaft = path(
+    if (gauge) {
+      s += tag("body", rect(bx, by, bw, bh, T["plastic-white"], { rx: bh / 2, ...edge(T, T["metal-edge"]) }));
+      s += bevel(T, bx, by, bw, bh, 2.1, bh / 2);
+      s += rect(bx + 1.1 * mm, by + 1.1 * mm, bw - 2.2 * mm, bh - 2.2 * mm, "none", {
+        rx: bh / 2 - 1.1 * mm,
+        ...edge(T, T["plastic-white-edge"], 0.7)
+      });
+      for (const [x, y, d] of [
+        [7, 8.5, 3],
+        [57, 8.5, 3],
+        [32, 29.5, 3],
+        [32, 2.4, 3.5],
+        [32, 32.6, 3.5]
+      ]) {
+        s += circle(bx + x * mm, by + y * mm, mm * d / 2, T["plastic-grey"], edge(T, T["metal-edge"], 0.65));
+        s += circle(
+          bx + x * mm,
+          by + y * mm,
+          mm * d / 2 - 1.6,
+          T["plastic-white"],
+          edge(T, T["plastic-white-edge"], 0.55)
+        );
+      }
+      for (const x of [12.62, 20.38, 43.62, 51.38])
+        for (const y of [6.07, 28.93]) {
+          s += circle(bx + x * mm, by + y * mm, 1.25 * mm, T["plastic-grey"], edge(T, T["plastic-white-edge"], 0.55));
+          s += circle(bx + x * mm, by + y * mm, 0.47 * mm, T.metal, edge(T, T["metal-edge"], 0.6));
+        }
+      s += text(bx + 46 * mm, cy, "VID28-05", 7.5, T["plastic-black"], { "font-weight": 600 });
+      s += text(bx + 46 * mm, cy + 7, "DUAL SHAFT", PIN_LABEL + 1, T["plastic-black"]);
+      s += circle(cx, cy, 5 * mm, T.metal, edge(T, T["metal-edge"]));
+      s += circle(cx, cy, 4.5 * mm, T["plastic-black"], edge(T, T["lead-edge"], 0.7));
+    } else {
+      s += tag(
+        "body",
+        rect(bx, by, bw, bw, T["plastic-black"], Object.assign({ rx: 0.1 * bw }, edge(T, T["plastic-black-edge"])))
+      );
+      s += rect(
+        bx + 0.06 * bw,
+        by + 0.06 * bw,
+        0.88 * bw,
+        0.88 * bw,
+        T.metal,
+        Object.assign({ rx: 0.06 * bw }, edge(T, T["metal-edge"], T["stroke-detail"]))
+      );
+      s += bevel(T, bx + 0.06 * bw, by + 0.06 * bw, 0.88 * bw, 0.88 * bw, 2.2, 0.06 * bw) + rect(bx + 0.06 * bw + 0.7, by + 0.06 * bw + 0.7, 0.88 * bw - 1.4, 0.88 * bw - 1.4, sheen("metal"), {
+        rx: 0.06 * bw,
+        "fill-opacity": 0.5
+      });
+      const hole2 = frame >= 40 ? 31 * mm / 2 : bw * 0.35;
+      [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1]
+      ].forEach((c) => {
+        const x = cx + c[0] * hole2;
+        const y = cy + c[1] * hole2;
+        s += circle(x, y, Math.min(2.2 * mm, 0.08 * bw), T["metal-edge"], edge(T, T["plastic-white"], 0.65));
+        s += circle(x, y, 1.5 * mm, T.hole, edge(T, T["lead-edge"], T["stroke-detail"]));
+      });
+      const boss = Math.min(11 * mm, 0.38 * bw);
+      s += circle(cx, cy, boss, T["metal-edge"], edge(T, T["lead-edge"], T["stroke-detail"])) + circle(cx, cy, boss - 1.8, T.metal) + circle(cx, cy, boss - 1.8, sheen("metal")) + circle(cx, cy, 6 * mm, T["lead-edge"], edge(T, T["metal-edge"], 1.2)) + circle(cx, cy, 5.1 * mm, T["plastic-black"], edge(T, T["plastic-black-edge"], T["stroke-detail"])) + circle(cx, cy, 3.55 * mm, T["metal-edge"]) + circle(cx, cy, 3.55 * mm, sheen("metal"));
+    }
+    const shaft = gauge ? circle(cx, cy, 1.6 * mm, T.metal, edge(T, T["lead-edge"], 0.7)) + circle(cx, cy, 1.2 * mm, sheen("metal")) + line(cx, cy - 1.35 * mm, cx, cy, T["plastic-black"], 1) : path(
       `M${r2(cx - 1.5 * mm)} ${r2(cy - 2 * mm)}h${r2(3 * mm)}A${r2(2.5 * mm)} ${r2(2.5 * mm)} 0 1 1 ${r2(cx - 1.5 * mm)} ${r2(cy - 2 * mm)}Z`,
       T["chip-print"],
       edge(T, T["lead-edge"], 0.9)
@@ -11814,7 +11813,7 @@ var PartsKit = (() => {
       );
     }
     const hdr = header({
-      x: r2(cx - (names.length - 1) * p / 2),
+      x: r2(w / 2 - (names.length - 1) * p / 2),
       y: h - 0.6 * p,
       labels: names,
       kind: "leg",
@@ -11824,10 +11823,10 @@ var PartsKit = (() => {
       rotate: names.length > 4
     });
     const cols = [T["band-blue"], T["band-red"], T["band-green"], T["band-black"]];
-    const exitY = by + bw - 2;
+    const exitY = by + bh - 2;
     hdr.pins.forEach((pn, i) => {
-      const bank = names.length === 8 ? Math.sign(pn.x - cx) * 2 * p : 0;
-      const start = r2(cx + bank + (pn.x - cx - bank) * 0.46);
+      const bank = names.length === 8 ? Math.sign(pn.x - w / 2) * (gauge ? 5 : 2) * p : 0;
+      const start = r2(w / 2 + bank + (pn.x - w / 2 - bank) * 0.46);
       const end = pn.y - (names.length > 4 ? 1.35 : 1) * p;
       const halfway = r2((exitY + end) / 2);
       s += insulatedLead(
@@ -13515,9 +13514,6 @@ var PartsKit = (() => {
     devBoardTemplate: () => devBoardTemplate,
     dht11Module: () => dht11Module,
     dht22Sensor: () => dht22Sensor,
-    dialDigitAt: () => dialDigitAt,
-    dialGeometry: () => dialGeometry,
-    dialTravel: () => dialTravel,
     digitalTemperatureSensor: () => digitalTemperatureSensor,
     diode: () => diode,
     dipLeverIndex: () => dipLeverIndex,
@@ -13664,7 +13660,6 @@ var PartsKit = (() => {
     resistorBands: () => resistorBands,
     rfidModule: () => rfidModule,
     rgbLed: () => rgbLed,
-    rotaryDialer: () => rotaryDialer,
     rotaryEncoder: () => rotaryEncoder,
     rotateArtwork: () => rotateArtwork,
     rtcModule: () => rtcModule,
@@ -14079,10 +14074,6 @@ var PartsKit = (() => {
         })),
         default: ""
       })
-    },
-    rotaryDialer: {
-      // 324°: the 0's hole wound round to the finger stop.
-      angle: state({ type: "number", label: "Dial", min: 0, max: 324, step: 1, unit: "°", default: 0 })
     },
     // Outputs.
     led: {
@@ -14674,7 +14665,6 @@ var PartsKit = (() => {
     ["keypad-4x4", "Keypad, 4×4", "input", "keypad", null, ["membrane keypad", "matrix keypad"]],
     ["dip-switch-8-way", "DIP switch, 8-way", "input", "dipSwitch", { count: 8 }, ["switch bank"]],
     ["ir-remote", "IR remote", "input", "irRemote", null, ["infrared remote"]],
-    ["rotary-dialer", "Rotary dialer", "input", "rotaryDialer", null, ["telephone dial"]],
     ["led-5-mm", "LED, 5 mm", "output", "led", null, ["light-emitting diode"]],
     ["rgb-led", "RGB LED", "output", "rgbLed", null, ["common cathode"]],
     ["led-bar-graph", "LED bar graph", "output", "ledBarGraph", null, ["10-segment"]],
@@ -15883,48 +15873,9 @@ var PartsKit = (() => {
     if (typeof key !== "string") return void 0;
     return /^[0-9]$/.test(key) ? key : REMOTE_KEYS2[key];
   }
-  function dialGeometry(dial2) {
-    var _a;
-    if (!dial2) return void 0;
-    const holes = ((_a = dial2.getAttribute("data-hole-angles")) != null ? _a : "").trim().split(/\s+/).map(Number);
-    const geometry = {
-      cx: data(dial2, "data-cx"),
-      cy: data(dial2, "data-cy"),
-      ring: data(dial2, "data-ring"),
-      holeRadius: data(dial2, "data-hole-radius"),
-      stop: data(dial2, "data-stop"),
-      angle: data(dial2, "data-angle") || 0,
-      holes
-    };
-    const numbers = [geometry.cx, geometry.cy, geometry.ring, geometry.holeRadius, geometry.stop, ...holes];
-    return holes.length === 10 && numbers.every(Number.isFinite) ? geometry : void 0;
-  }
-  function dialDigitAt(geometry, x, y, reach = 0) {
-    let digit;
-    let nearest2 = Infinity;
-    geometry.holes.forEach((degrees, index) => {
-      const radians = (degrees + geometry.angle) * Math.PI / 180;
-      const distance2 = Math.hypot(
-        x - (geometry.cx + Math.cos(radians) * geometry.ring),
-        y - (geometry.cy + Math.sin(radians) * geometry.ring)
-      );
-      if (distance2 <= geometry.holeRadius + reach && distance2 < nearest2) {
-        nearest2 = distance2;
-        digit = (index + 1) % 10;
-      }
-    });
-    return digit;
-  }
-  function dialTravel(geometry, digit) {
-    const at = geometry.holes[(digit + 9) % 10];
-    return ((geometry.stop - at) % 360 + 360) % 360;
-  }
 
   // src/elementControls.js
   init_core();
-  var WIND_DEGREES_PER_SECOND = 720;
-  var RUN_DEGREES_PER_SECOND = 280;
-  var STOP_MS = 120;
   var clamp2 = (value, low, high) => Math.min(high, Math.max(low, value));
   var degreesOf = (dx, dy) => Math.atan2(dy, dx) * 180 / Math.PI;
   var data2 = (element, name) => {
@@ -15959,34 +15910,6 @@ var PartsKit = (() => {
       legend: (_b = (_a = element.querySelector("text")) == null ? void 0 : _a.textContent) != null ? _b : ""
     };
   });
-  function dial(c, digit) {
-    var _a;
-    const session = c.session;
-    const geometry = dialGeometry(c.hook("dial"));
-    if (session.dialling || !geometry) return;
-    const travel = dialTravel(geometry, digit);
-    if ((_a = globalThis.matchMedia) == null ? void 0 : _a.call(globalThis, "(prefers-reduced-motion: reduce)").matches) {
-      c.emit("dial", { digit });
-      return;
-    }
-    session.dialling = true;
-    const wind = travel / WIND_DEGREES_PER_SECOND * 1e3;
-    const run = travel / RUN_DEGREES_PER_SECOND * 1e3;
-    const start = globalThis.performance.now();
-    const frame = (now) => {
-      const t = now - start;
-      if (!c.connected() || t >= wind + STOP_MS + run) {
-        session.dialling = false;
-        c.show(null);
-        if (c.connected()) c.emit("dial", { digit });
-        return;
-      }
-      const angle = t < wind ? travel * t / wind : travel * (1 - Math.max(0, t - wind - STOP_MS) / run);
-      c.show({ angle: r2(angle) });
-      globalThis.requestAnimationFrame(frame);
-    };
-    globalThis.requestAnimationFrame(frame);
-  }
   var CONTROLS = {
     pushbutton: {
       role: "button",
@@ -16156,19 +16079,6 @@ var PartsKit = (() => {
       },
       // The remote sends one key at a time: the last one pressed.
       held: (tokens2) => ({ pressed: tokens2.length ? tokens2[tokens2.length - 1].key : "" })
-    },
-    rotaryDialer: {
-      role: "group",
-      tap: (c, event, point) => {
-        const geometry = dialGeometry(c.hook("dial"));
-        const digit = geometry && dialDigitAt(geometry, point.x, point.y, 1);
-        if (digit !== void 0) dial(c, digit);
-      },
-      key: (c, event) => {
-        if (!/^[0-9]$/.test(event.key)) return false;
-        if (!event.repeat) dial(c, Number(event.key));
-        return true;
-      }
     }
   };
   CONTROLS.panelButton = CONTROLS.pushbutton;
@@ -16323,7 +16233,7 @@ font:12px/1.4 system-ui,sans-serif;color:#b42318;background:#fff;white-space:nor
   var blank = (value) => value === void 0 || value === null || value === false || value === "" || Array.isArray(value) && value.every(blank);
   var same = (a, b) => JSON.stringify(a) === JSON.stringify(b) || blank(a) && blank(b);
   function definePartElement(name = "parts-kit-part") {
-    var _drawing, _observer, _options, _artwork, _error, _queued, _ticket, _entry, _control, _internals, _context, _session, _holds, _pressed, _pointers, _pulses, _gesture, _before, _transient, _tabindex, _leave, _hide, _PartElement_instances, schedule_fn, draw_fn, bind_fn, state_fn, set_fn, emit_fn, begin_fn, end_fn, hold_fn, release_fn, letGo_fn, settle_fn, point_fn, pointerDown_fn, pointerMove_fn, pointerUp_fn, keyDown_fn;
+    var _drawing, _observer, _options, _artwork, _error, _queued, _ticket, _entry, _control, _internals, _context, _holds, _pressed, _pointers, _pulses, _gesture, _before, _tabindex, _leave, _hide, _PartElement_instances, schedule_fn, draw_fn, bind_fn, state_fn, set_fn, emit_fn, begin_fn, end_fn, hold_fn, release_fn, letGo_fn, settle_fn, point_fn, pointerDown_fn, pointerMove_fn, pointerUp_fn, keyDown_fn;
     const registry = globalThis.customElements;
     if (!registry) throw new Error("definePartElement needs a page: this environment has no custom elements.");
     const defined = registry.get(name);
@@ -16344,8 +16254,6 @@ font:12px/1.4 system-ui,sans-serif;color:#b42318;background:#fff;white-space:nor
         __privateAdd(this, _control, null);
         __privateAdd(this, _internals, null);
         __privateAdd(this, _context);
-        // The control's own memory (a dial running back), from when it was bound.
-        __privateAdd(this, _session, {});
         // What each finger and key holds now (pointer:<id>, key:<code>), the keys pressed, and each pointer down.
         __privateAdd(this, _holds, /* @__PURE__ */ new Map());
         __privateAdd(this, _pressed, /* @__PURE__ */ new Set());
@@ -16354,8 +16262,6 @@ font:12px/1.4 system-ui,sans-serif;color:#b42318;background:#fff;white-space:nor
         // The sources of the press or drag going on, and the state when it began, for `change`.
         __privateAdd(this, _gesture, /* @__PURE__ */ new Set());
         __privateAdd(this, _before, {});
-        // Options drawn for a moment and never set: the dialer's wheel as it turns.
-        __privateAdd(this, _transient, null);
         // Whether the element gave itself its tabindex.
         __privateAdd(this, _tabindex, false);
         __privateAdd(this, _leave, () => __privateMethod(this, _PartElement_instances, letGo_fn).call(this, ""));
@@ -16374,11 +16280,7 @@ font:12px/1.4 system-ui,sans-serif;color:#b42318;background:#fff;white-space:nor
         } catch (e) {
           __privateSet(this, _internals, null);
         }
-        const element = this;
         __privateSet(this, _context, {
-          get session() {
-            return __privateGet(element, _session);
-          },
           state: () => __privateMethod(this, _PartElement_instances, state_fn).call(this),
           set: (patch) => __privateMethod(this, _PartElement_instances, set_fn).call(this, patch),
           step: (change) => {
@@ -16389,13 +16291,8 @@ font:12px/1.4 system-ui,sans-serif;color:#b42318;background:#fff;white-space:nor
           },
           hold: (source, token) => __privateMethod(this, _PartElement_instances, hold_fn).call(this, source, token),
           emit: (type, detail) => __privateMethod(this, _PartElement_instances, emit_fn).call(this, type, detail),
-          show: (options) => {
-            __privateSet(this, _transient, options);
-            __privateMethod(this, _PartElement_instances, schedule_fn).call(this);
-          },
           hook: (name2) => this.hook(name2),
-          hooks: (selector) => __privateGet(this, _drawing).querySelectorAll(selector),
-          connected: () => this.isConnected
+          hooks: (selector) => __privateGet(this, _drawing).querySelectorAll(selector)
         });
         this.addEventListener("pointerdown", (event) => __privateMethod(this, _PartElement_instances, pointerDown_fn).call(this, event));
         this.addEventListener("pointermove", (event) => __privateMethod(this, _PartElement_instances, pointerMove_fn).call(this, event));
@@ -16470,14 +16367,12 @@ font:12px/1.4 system-ui,sans-serif;color:#b42318;background:#fff;white-space:nor
     _control = new WeakMap();
     _internals = new WeakMap();
     _context = new WeakMap();
-    _session = new WeakMap();
     _holds = new WeakMap();
     _pressed = new WeakMap();
     _pointers = new WeakMap();
     _pulses = new WeakMap();
     _gesture = new WeakMap();
     _before = new WeakMap();
-    _transient = new WeakMap();
     _tabindex = new WeakMap();
     _leave = new WeakMap();
     _hide = new WeakMap();
@@ -16500,7 +16395,7 @@ font:12px/1.4 system-ui,sans-serif;color:#b42318;background:#fff;white-space:nor
         if (!(scale > 0)) throw new Error(`scale must be a number above 0, not "${this.getAttribute("scale")}".`);
         const draw = await loadPart(type);
         if (ticket !== __privateGet(this, _ticket)) return;
-        const art2 = draw({ ...optionsFromAttributes(type, this.attributes), ...__privateGet(this, _options), ...__privateGet(this, _transient) });
+        const art2 = draw({ ...optionsFromAttributes(type, this.attributes), ...__privateGet(this, _options) });
         patchSvg(__privateGet(this, _drawing), scaled(art2.svg, scale));
         __privateSet(this, _artwork, art2);
         __privateSet(this, _error, null);
@@ -16528,8 +16423,6 @@ font:12px/1.4 system-ui,sans-serif;color:#b42318;background:#fff;white-space:nor
         __privateGet(this, _holds).clear();
         __privateGet(this, _pressed).clear();
         __privateGet(this, _gesture).clear();
-        __privateSet(this, _session, {});
-        __privateSet(this, _transient, null);
         __privateSet(this, _entry, entry2);
         __privateSet(this, _control, control);
         if (control && !this.hasAttribute("tabindex")) {

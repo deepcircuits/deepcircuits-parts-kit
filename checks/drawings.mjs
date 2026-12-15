@@ -51,7 +51,7 @@ export function suite(K) {
   'seg 1': K.sevenSegment({value:'7'}), 'seg 4': K.sevenSegment({digits:4,value:'1234',dp:[0,1,0,0]}),
   'rgb off': K.rgbLed(), 'rgb white': K.rgbLed({r:1,g:1,b:1}), 'rgb magenta': K.rgbLed({r:1,b:1}), 'button 6': K.pushbutton({size:6}), 'button 6 pressed': K.pushbutton({size:6,pressed:true,cap:'red'}),
   'slide pot': K.slidePotentiometer({position:0.6}), 'slide pot 20': K.slidePotentiometer({travel:20,position:1}), 'dip 8': K.dipSwitch({values:[1,0,1,1,0,0,1,0]}), 'dip 4': K.dipSwitch({count:4}),
-  'encoder': K.rotaryEncoder({detent:3}), 'joystick': K.joystick({x:0.8,y:-0.5}), 'keypad': K.keypad({pressed:[[0,0,0,0],[0,1,0,0]]}), 'remote': K.irRemote({pressed:'play'}), 'dialer': K.rotaryDialer({angle:60}),
+  'encoder': K.rotaryEncoder({detent:3}), 'joystick': K.joystick({x:0.8,y:-0.5}), 'keypad': K.keypad({pressed:[[0,0,0,0],[0,1,0,0]]}), 'remote': K.irRemote({pressed:'play'}),
   'sensor ldr': K.sensorModuleTemplate({element:'ldr',comparator:true,pins:['VCC','GND','DO','AO'],indicators:{power:true}}), 'sensor flame': K.sensorModuleTemplate({element:'flame',comparator:true,pins:['VCC','GND','DOUT','AOUT'],indicators:{power:true}}),
   'sensor sound': K.sensorModuleTemplate({element:'mic',comparator:true,pins:['AOUT','GND','VCC','DOUT'],indicators:{power:true}}), 'sensor sound small': K.sensorModuleTemplate({element:'mic',micMm:6,comparator:true,pins:['AOUT','GND','VCC','DOUT']}),
   'sensor ntc': K.sensorModuleTemplate({label:'NTC',element:'bead',pins:['GND','VCC','OUT']}), 'sensor tilt': K.sensorModuleTemplate({element:'cylinder',pins:['GND','VCC','OUT'],indicators:{power:true}}), 'sensor ir': K.sensorModuleTemplate({label:'IR RX',element:'ir',pins:['GND','VCC','DAT'],indicators:{power:true}}),

@@ -5,8 +5,7 @@
 // - the spellings HTML allows (lowercase, kebab case, a bare boolean) and the attributes that are not options read as
 //   the element reads them, and a misspelt option reaches drawPart, which names the nearest;
 // - every input part has a control (src/elementControls.js), a knob drag turns the knob where it points, a drag round
-//   the encoder turns it a detent each 18°, and each digit's hole on the dialer is found and winds round to the stop
-//   within the dial's range (src/controls.js).
+//   the encoder turns it a detent each 18° (src/controls.js).
 import { isDeepStrictEqual } from 'node:util';
 import { CATALOG, checkOptions, exampleValue } from '../src/catalog.js';
 import {
@@ -14,9 +13,6 @@ import {
   KEYPAD_KEYS,
   angleBetween,
   detentsTurned,
-  dialDigitAt,
-  dialGeometry,
-  dialTravel,
   dipLeverIndex,
   joystickGeometry,
   joystickPosition,
@@ -148,24 +144,6 @@ for (const [from, to, want, next] of detents) {
     fail('rotary-encoder', `a drag from ${from}° to ${to}° turns ${JSON.stringify(turned)}, not ${want} to ${next}°`);
 }
 if (angleBetween(350, 10) !== 20 || angleBetween(0, 190) !== -170) fail('rotary-encoder', 'angles do not go the short way round');
-const wheel = /<g [^>]*data-hook="dial"[^>]*>/.exec(drawPart('rotary-dialer').svg)?.[0] ?? '';
-const geometry = dialGeometry({ getAttribute: name => new RegExp(` ${name}="([^"]*)"`).exec(wheel)?.[1] ?? null });
-if (!geometry) fail('rotary-dialer', 'the wheel does not carry its geometry');
-else {
-  const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
-  const travels = digits.map(digit => dialTravel(geometry, digit));
-  const max = CATALOG.find(e => e.id === 'rotary-dialer').options.angle.max;
-  if (travels.some((t, i) => i && t <= travels[i - 1]))
-    fail('rotary-dialer', `travels do not grow from 1 to 0: ${travels}`);
-  if (travels.at(-1) > max) fail('rotary-dialer', `0 winds ${travels.at(-1)}°, past the angle's ${max}°`);
-  digits.forEach(digit => {
-    const at = (geometry.holes[(digit + 9) % 10] * Math.PI) / 180;
-    const x = geometry.cx + Math.cos(at) * geometry.ring;
-    const y = geometry.cy + Math.sin(at) * geometry.ring;
-    if (dialDigitAt(geometry, x, y) !== digit)
-      fail('rotary-dialer', `the ${digit} hole reads as ${dialDigitAt(geometry, x, y)}`);
-  });
-}
 
 // Slide pot, slider keys, joystick, keypad, DIP switch and IR remote helpers from controls.js.
 if (slidePosition(0.25, 10, 40) !== 0.5 || slidePosition(0.9, 20, 40) !== 1 || slidePosition(0.5, 10, 0) !== undefined)

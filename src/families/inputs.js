@@ -1,4 +1,4 @@
-/** Inputs: buttons, potentiometers, switches, encoder, joystick, keypad, IR remote and dialer. Import a family on its own to load only its parts. */
+/** Inputs: buttons, potentiometers, switches, encoder, joystick, keypad and IR remote. Import a family on its own to load only its parts. */
 export {
   pushbutton,
   potentiometer,
@@ -9,6 +9,5 @@ export {
   keypad,
   dipSwitch,
   irRemote,
-  rotaryDialer,
 } from '../inputs.js';
 export { toggleSwitch, panelPotentiometer, panelButton } from '../hardware.js';

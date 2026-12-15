@@ -543,13 +543,8 @@ function flexTab(T, x, y, w, h) {
 }
 
 /**
- * The 0.96 inch SSD1306 module from its photographs: a blue board 27 mm
- * square with the header along the top (the catalog's eight SPI pins, or
- * the four I2C ones), four corner holes, and the 26.7 x 19.3 mm panel below
- * the header with its 128 x 64 window (hook display) in the upper part, the
- * driver's dark band along the panel's foot and the flex tail folding under
- * the board at the bottom centre. The eight-pin board is a millimetre taller
- * so the longer names fit between the pins and the glass.
+ * SSD1306 with 26.7 x 19.26 mm glass. Eight pins select the Adafruit
+ * 326 v2.1 PCB. Four pins select the square I2C board.
  */
 export function oledBreakout(props) {
   props = props || {};
@@ -560,28 +555,37 @@ export function oledBreakout(props) {
   const f = finish(T, fin);
   const names = props.pins || ['DATA', 'CLK', 'DC', 'RST', 'CS', '3V3', 'VIN', 'GND'];
   const { rotate } = labelRow(T, names, p);
-  const w = 10.6 * p;
-  const h = rotate ? 11 * p : 10.6 * p;
-  const gy = rotate ? 2.3 * p : 1.6 * p;
+  // Adafruit 326 v2.1, EAGLE dimension layer and JP1. The four-pin
+  // I2C board and saved SPI drawings keep their respective layouts.
+  const spi = names.length === 8 && props.frame !== 'legacy';
+  const w = spi ? 38 * mm : 10.6 * p;
+  const h = spi ? 28.5 * mm : rotate ? 11 * p : 10.6 * p;
+  const gy = spi ? 6.598 * mm : rotate ? 2.3 * p : 1.6 * p;
   let s = '';
   s += board({
     width: w,
     height: h,
     finish: fin,
-    holes: true,
-    mark: { x: w - 2.4 * p, y: h - 1.15 * p, size: 0.6 * p },
+    holes: !spi,
+    mark: spi ? { x: w - 4.4 * mm, y: h / 2, size: 1.8 * mm } : { x: w - 2.4 * p, y: h - 1.15 * p, size: 0.6 * p },
   });
+  if (spi) {
+    for (const x of [3, 35]) for (const y of [3, 25.5]) s += hole(T, x * mm, y * mm, 1.25 * mm, 1.4);
+  }
   const hdr = header({
     x: r2((w - (names.length - 1) * p) / 2),
-    y: 0.6 * p,
-    labels: names,
+    y: spi ? 3.07 * mm : 0.6 * p,
+    count: names.length,
+    labels: spi ? undefined : names,
+    names,
     kind: 'pad',
     side: 'below',
     silk: f.silk,
     size: PIN_LABEL,
     rotate,
   });
-  hdr.pins.forEach(pn => {
+  hdr.pins.forEach((pn, index) => {
+    if (spi) s += text(pn.x, (index % 2 ? 5.65 : 1.52) * mm, pn.name, PIN_LABEL, f.silk);
     s += trace(T, fin, [
       [pn.x, pn.y],
       [pn.x, gy + 0.6 * p],
@@ -589,15 +593,15 @@ export function oledBreakout(props) {
   });
   const gw = 26.7 * mm;
   const gh = 19.26 * mm;
-  const gx = (w - gw) / 2;
+  const gx = (w - gw) / 2 + (spi ? 0.052 * mm : 0);
   s += flexTab(T, w / 2 - 5 * mm, gy + gh - 0.5, 10 * mm, 0.45 * p + 0.5);
   s += tag('body', rect(gx, gy, gw, gh, T.bezel, Object.assign({ rx: 1 }, edge(T, T['plastic-black-edge']))));
   s += rect(gx + 1.5, gy + gh - 2.6 * mm - 1.5, gw - 3, 2.6 * mm, T['plastic-black'], { rx: 0.6 });
   s += rect(gx + 1.5, gy + 1.5, gw - 3, 0.6 * mm, '#ffffff', { 'fill-opacity': 0.12 });
-  const ww = 21.74 * mm;
-  const wh = 10.86 * mm;
+  const ww = (spi ? 21.744 : 21.74) * mm;
+  const wh = (spi ? 10.864 : 10.86) * mm;
   const wx = gx + (gw - ww) / 2;
-  const wy = gy + 1.4 * mm;
+  const wy = gy + (spi ? 2.1 : 1.4) * mm;
   s += bevel(T, gx, gy, gw, gh, 1.4, 1) + glassRim(T, wx, wy, ww, wh);
   s += rect(wx, wy, ww, wh, T.glass, { 'data-hook': 'display', 'data-width': 128, 'data-height': 64, rx: 0.5 });
   s += screenPicture(props, wx, wy, ww, wh, T['readout-text']);

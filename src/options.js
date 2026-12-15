@@ -371,10 +371,6 @@ export const OPTIONS = {
       default: '',
     }),
   },
-  rotaryDialer: {
-    // 324°: the 0's hole wound round to the finger stop.
-    angle: state({ type: 'number', label: 'Dial', min: 0, max: 324, step: 1, unit: '°', default: 0 }),
-  },
   // Outputs.
   led: {
     failed: state(bool('Burned out', { examples: [{ label: 'Burned out', value: true }] })),

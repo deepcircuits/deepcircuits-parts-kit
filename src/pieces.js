@@ -341,9 +341,8 @@ export function mountHole(T, f, x, y, r) {
 }
 
 /** A SOIC lying along x: n leads top and bottom, the print reading along the body. */
-export function soicAcross(T, x, y, w, h, nSide, label) {
+export function soicAcross(T, x, y, w, h, nSide, label, pitch = 1.27 * 3.78) {
   let s = '';
-  const pitch = 1.27 * 3.78;
   for (let i = 0; i < nSide; i++) {
     const lx = x + w / 2 + (i - (nSide - 1) / 2) * pitch - 0.8;
     s += rect(lx, y - 3.6, 1.6, 3.6, T.lead, { rx: 0.2 }) + rect(lx, y + h, 1.6, 3.6, T.lead, { rx: 0.2 });

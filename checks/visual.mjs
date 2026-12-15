@@ -57,7 +57,12 @@ try {
           const sheet = globalThis.document.createElement('canvas');
           sheet.width = 768;
           sheet.height = 384;
-          const ctx = sheet.getContext('2d', { willReadFrequently: true });
+          const ctx = sheet.getContext('2d');
+          // Rasterize both revisions at the same origin. Drawing straight into
+          // different sheet columns can round identical paths differently.
+          const tile = globalThis.document.createElement('canvas');
+          tile.width = tile.height = 192;
+          const raster = tile.getContext('2d', { willReadFrequently: true });
           const changes = [];
           for (const [row, theme] of ['light', 'dark'].entries()) {
             for (const [col, size] of [80, 178].entries()) {
@@ -73,7 +78,9 @@ try {
                 const img = new globalThis.Image();
                 img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
                 await img.decode();
-                ctx.drawImage(img, x + 192 * side, y);
+                raster.clearRect(0, 0, 192, 192);
+                raster.drawImage(img, 0, 0);
+                ctx.drawImage(tile, x + 192 * side, y);
               }
               const pixels = side => new Uint32Array(ctx.getImageData(x + side * 192, y, 192, 192).data.buffer);
               const old = pixels(0),

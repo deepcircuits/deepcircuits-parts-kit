@@ -143,7 +143,6 @@ export declare const relayModule: PartsKit['relayModule'];
 export declare const resistor: PartsKit['resistor'];
 export declare const rfidModule: PartsKit['rfidModule'];
 export declare const rgbLed: PartsKit['rgbLed'];
-export declare const rotaryDialer: PartsKit['rotaryDialer'];
 export declare const rotaryEncoder: PartsKit['rotaryEncoder'];
 export declare const rotateArtwork: PartsKit['rotateArtwork'];
 export declare const rtcModule: PartsKit['rtcModule'];

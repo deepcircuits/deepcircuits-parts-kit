@@ -11,8 +11,7 @@
  * The parts a person operates work as they do on a bench (elementControls.js): a button presses while it is held, a knob
  * turns as it is dragged, a switch flips when it is clicked, and each takes the keyboard once focused. What a person
  * changes is written back to the element's attributes, and the element fires `input` with the options that changed,
- * `change` when a press or drag ends somewhere new, `press` and `release` for buttons and keys, `turn` for the encoder
- * and `dial` for the dialer. The `static` attribute draws the part without its controls.
+ * `change` when a press or drag ends somewhere new, `press` and `release` for buttons and keys, `turn` for the encoder. The `static` attribute draws the part without its controls.
  */
 import { checkOptions, findPart, loadPart } from './catalog.js';
 import { CONTROLS } from './elementControls.js';
@@ -218,8 +217,6 @@ export function definePartElement(name = 'parts-kit-part') {
     #control = null;
     #internals = null;
     #context;
-    // The control's own memory (a dial running back), from when it was bound.
-    #session = {};
     // What each finger and key holds now (pointer:<id>, key:<code>), the keys pressed, and each pointer down.
     #holds = new Map();
     #pressed = new Set();
@@ -228,8 +225,6 @@ export function definePartElement(name = 'parts-kit-part') {
     // The sources of the press or drag going on, and the state when it began, for `change`.
     #gesture = new Set();
     #before = {};
-    // Options drawn for a moment and never set: the dialer's wheel as it turns.
-    #transient = null;
     // Whether the element gave itself its tabindex.
     #tabindex = false;
     #leave = () => this.#letGo('');
@@ -249,11 +244,7 @@ export function definePartElement(name = 'parts-kit-part') {
       } catch {
         this.#internals = null;
       }
-      const element = this;
       this.#context = {
-        get session() {
-          return element.#session;
-        },
         state: () => this.#state(),
         set: patch => this.#set(patch),
         step: change => {
@@ -264,13 +255,8 @@ export function definePartElement(name = 'parts-kit-part') {
         },
         hold: (source, token) => this.#hold(source, token),
         emit: (type, detail) => this.#emit(type, detail),
-        show: options => {
-          this.#transient = options;
-          this.#schedule();
-        },
         hook: name => this.hook(name),
         hooks: selector => this.#drawing.querySelectorAll(selector),
-        connected: () => this.isConnected,
       };
       this.addEventListener('pointerdown', event => this.#pointerDown(event));
       this.addEventListener('pointermove', event => this.#pointerMove(event));
@@ -359,7 +345,7 @@ export function definePartElement(name = 'parts-kit-part') {
         if (!(scale > 0)) throw new Error(`scale must be a number above 0, not "${this.getAttribute('scale')}".`);
         const draw = await loadPart(type);
         if (ticket !== this.#ticket) return;
-        const art = draw({ ...optionsFromAttributes(type, this.attributes), ...this.#options, ...this.#transient });
+        const art = draw({ ...optionsFromAttributes(type, this.attributes), ...this.#options });
         patchSvg(this.#drawing, scaled(art.svg, scale));
         this.#artwork = art;
         this.#error = null;
@@ -388,8 +374,6 @@ export function definePartElement(name = 'parts-kit-part') {
         this.#holds.clear();
         this.#pressed.clear();
         this.#gesture.clear();
-        this.#session = {};
-        this.#transient = null;
         this.#entry = entry;
         this.#control = control;
         if (control && !this.hasAttribute('tabindex')) {

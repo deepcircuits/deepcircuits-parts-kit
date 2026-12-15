@@ -1,31 +1,22 @@
 /**
  * How a person operates the parts <parts-kit-part> draws: a button presses while it is held, a knob or a slider turns
  * or slides as it is dragged, a switch flips when it is clicked, the joystick moves and springs back, the keypad's and
- * the remote's keys press, the dialer dials. Each control is keyed by the part's generator, so a preset of one (the 6 mm
+ * the remote's keys press. Each control is keyed by the part's generator, so a preset of one (the 6 mm
  * pushbutton) works the same, and finds its way round the drawing by the hooks and data attributes the generator writes.
  *
  * A control is called with the element's context: its state (the options as drawn), set (changes options a person
  * changed), step (one change on its own, such as an arrow key), hold and release (an input held by one finger or key,
- * which the control's `held` turns into options), emit, show (options drawn for a moment, not set) and hook. The knob,
- * detent and dial geometry they work by is public, in controls.js.
+ * which the control's `held` turns into options), emit and hook. The knob and detent geometry is public in controls.js.
  */
 import {
   JOYSTICK_FULL_DRAG,
   detentsTurned,
-  dialDigitAt,
-  dialGeometry,
-  dialTravel,
   knobPosition,
   remoteKeyForKeyboard,
   slidePosition,
   sliderKeyStep,
 } from './controls.js';
 import { r2 } from './core.js';
-
-/** The dialer's wheel as a finger winds it, and as its spring runs it back: ten pulses a second, a digit's 28° each. */
-const WIND_DEGREES_PER_SECOND = 720;
-const RUN_DEGREES_PER_SECOND = 280;
-const STOP_MS = 120;
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const degreesOf = (dx, dy) => (Math.atan2(dy, dx) * 180) / Math.PI;
@@ -65,35 +56,6 @@ const keysOf = c =>
     hook: element.getAttribute('data-hook'),
     legend: element.querySelector('text')?.textContent ?? '',
   }));
-
-/** Winds the dialer's wheel round to the stop from a digit's hole and lets it run back, then reports the digit. */
-function dial(c, digit) {
-  const session = c.session;
-  const geometry = dialGeometry(c.hook('dial'));
-  if (session.dialling || !geometry) return;
-  const travel = dialTravel(geometry, digit);
-  if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    c.emit('dial', { digit });
-    return;
-  }
-  session.dialling = true;
-  const wind = (travel / WIND_DEGREES_PER_SECOND) * 1000;
-  const run = (travel / RUN_DEGREES_PER_SECOND) * 1000;
-  const start = globalThis.performance.now();
-  const frame = now => {
-    const t = now - start;
-    if (!c.connected() || t >= wind + STOP_MS + run) {
-      session.dialling = false;
-      c.show(null);
-      if (c.connected()) c.emit('dial', { digit });
-      return;
-    }
-    const angle = t < wind ? (travel * t) / wind : travel * (1 - Math.max(0, t - wind - STOP_MS) / run);
-    c.show({ angle: r2(angle) });
-    globalThis.requestAnimationFrame(frame);
-  };
-  globalThis.requestAnimationFrame(frame);
-}
 
 /**
  * The controls, by generator. Each has a role for assistive technology and `aria(state)` for its state; `drag` when
@@ -283,20 +245,6 @@ export const CONTROLS = {
     },
     // The remote sends one key at a time: the last one pressed.
     held: tokens => ({ pressed: tokens.length ? tokens[tokens.length - 1].key : '' }),
-  },
-
-  rotaryDialer: {
-    role: 'group',
-    tap: (c, event, point) => {
-      const geometry = dialGeometry(c.hook('dial'));
-      const digit = geometry && dialDigitAt(geometry, point.x, point.y, 1);
-      if (digit !== undefined) dial(c, digit);
-    },
-    key: (c, event) => {
-      if (!/^[0-9]$/.test(event.key)) return false;
-      if (!event.repeat) dial(c, Number(event.key));
-      return true;
-    },
   },
 };
 

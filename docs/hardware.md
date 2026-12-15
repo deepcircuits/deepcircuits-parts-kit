@@ -1,10 +1,9 @@
 # Hardware references and drawing measurements
 
-This audit covers the 183 stock catalog drawings at their default settings. All sizes are in millimeters. A measurement is the tagged PCB or body in the drawing, including the border on inset boards. It can exclude mounting ears, leads, antennas, knobs and cables. The SVG frame includes clearance. Do not use these drawings as fabrication footprints.
+This audit covers the 182 stock catalog drawings at their default settings. All sizes are in millimeters. A measurement is the tagged PCB or body in the drawing, including the border on inset boards. It can exclude mounting ears, leads, antennas, knobs and cables. The SVG frame includes clearance. Do not use these drawings as fabrication footprints.
 
-- **Design** (85) links to a board design, product data sheet or package drawing for the hardware represented. The notes identify the features compared. Some leads bend to the grid, and some connectors have fewer active contacts.
-- **Example** (74) links to one comparable commercial part. Clone dimensions, case details and connector order can differ. The pocket meter, for example, uses a reference case size with its own jack layout.
-- **Function** (5) documents a connection or operating principle. The carrier or enclosure is an illustration. Its measured size is a regression target only.
+- **Design** (88) links to a board design, product data sheet or package drawing for the hardware represented. The notes identify the features compared. Some leads bend to the grid, and some connectors have fewer active contacts.
+- **Example** (75) links to a comparable part or a community footprint. Clone dimensions, case details and connector order can differ. The pocket meter, for example, uses a reference case size with its own jack layout.
 - **Virtual** (19) covers the pixel readout and circuit symbols. Only their terminals, orientation and labels have meaning at this scale.
 
 One breadboard pitch equals 9.6 SVG units or 2.54 mm. The [contact table](../checks/contacts.txt) records the frame in SVG units and each named wire endpoint in API order as `name@x,y`. Positions refer to the unrotated drawing. An index can differ from visual order. For example, the touch sensor keeps the signal first in the API and in the middle on the PCB. Breadboards expose their sockets through the hole pattern.
@@ -48,7 +47,7 @@ The [saved frame options](api.md) retain earlier coordinates. The table covers n
 | `character-lcd-16x2` | [Design](<https://www.winstar.com.tw/uploads/files/cce99cb4f21c2bd9362dfadcc10c188a.pdf#page=2>) | board | 80 × 36 | WH1602B, 80 × 36. Header 1–16 from VSS to backlight K. A is positive. |
 | `character-lcd-20x4` | [Design](<https://www.winstar.com.tw/uploads/files/6e5109c5ba979085d164c6b48a5bb66d.pdf#page=2>) | board | 98 × 60 | WH2004A, 98 × 60. Header 1–16 from VSS to backlight K. A is positive. |
 | `oled-0-96in-i2c` | [Example](<https://www.lcdwiki.com/0.96inch_OLED_Module_SKU%3AMC096GX>) | board | 26.92 × 26.92 | MC096GX comparison, 27.3 × 27.8. Four-wire GND-first variant. Check VCC order on clones. |
-| `oled-0-96in-spi` | [Function](<https://datasheet.octopart.com/326-Adafruit-Industries-datasheet-62119053.pdf#page=1>) | board | 26.92 × 27.94 | Original 326-style SPI breakout. Eight signals including 3V3 and VIN. Revision and carrier outline vary. |
+| `oled-0-96in-spi` | [Design](<https://github.com/adafruit/Adafruit-128x64-Monochrome-OLED-PCB/blob/master/Adafruit%20128x64%20Mono%20OLED%20PCB%20v2.brd>) | board | 38 × 28.5 | Adafruit 326 v2.1. Board outline, four mounting holes, eight-pin header and glass placement. |
 | `oled-1-5in` | [Example](<https://manuals.plus/m/97f242bfd83245c124e572ac7a41fa802eba0136fef4c563aaa918939cca7186>) | board | 34.3 × 45.5 | MC01506 SH1107, 34.3 × 45.5. GND, VCC, SCL, SDA along one edge. |
 | `tft-display-2-4in` | [Design](<https://www.lcdwiki.com/res/MSP2402/MSP2401_Size_QD.pdf#page=1>) | board | 42.72 × 77.18 | MSP2401, 42.72 × 77.18. Window 36.72 × 48.96. Nine display contacts, unused header positions left bare. |
 | `tft-display-2-8in-touch` | [Design](<https://www.lcdwiki.com/res/MSP2833_MSP2834/2.8inch_SPI_Module_MSP2834_Size.pdf#page=1>) | board | 50 × 86 | MSP2834, 50 × 86. Window 43.2 × 57.6. Touch SCL/SDA occupy slots 10/12. Reset, interrupt and SD select omitted. |
@@ -123,7 +122,6 @@ The [saved frame options](api.md) retain earlier coordinates. The table covers n
 | `keypad-4x4` | [Design](<https://robu-prod-media.s3.ap-south-1.amazonaws.com/uploads/2017/04/27899-4x4-Matrix-Membrane-Keypad-v1.2-1.pdf.pdf#page=1>) | body | 69.34 × 76 | Parallax 27899, 69 × 76 face. Four rows then four columns. Flexible tail shortened. |
 | `dip-switch-8-way` | [Design](<https://components.omron.com/us-en/system/files/2023-01/datasheet_pdf/A052-E1.pdf#page=2>) | body | 22.4 × 6.6 | Omron A6D eight poles, 22.4 × 6.6. Facing pairs at 2.54 pitch, rows 7.62 apart. |
 | `ir-remote` | [Example](<https://manuals.plus/asin/B0C65CNCKT.pdf#page=4>) | body | 40.64 × 83.82 | HX1838 set, 40 × 86 remote example. Grid-rounded case. Handset has no wired contacts. |
-| `rotary-dialer` | [Function](<https://mokxi.com/docs/parts/rotarydialer>) | body | 68.58 × 76.2 | Telephone dial. Pulse and off-normal switches share ground. Case dimensions illustrative. |
 
 ## Lights, sound and motion
 
@@ -133,12 +131,12 @@ The [saved frame options](api.md) retain earlier coordinates. The table covers n
 | `rgb-led` | [Design](<https://www.kingbrightusa.com/images/catalog/SPEC/WP154A4SEJ3VBDZGW-CA.pdf#page=1>) | body | 5 × 7.6 | WP154A4 family, 5 lens diameter. Long common is second, between red and green. Fanned leads on grid. Polarity selectable. |
 | `led-bar-graph` | [Design](<https://www.kingbrightusa.com/images/catalog/spec/DC10EGWA.pdf#page=1>) | body | 25.4 × 10.2 | DC10 family, 25.4 × 10.2. Ten paired segments. Color and polarity depend on part option. |
 | `addressable-led` | [Design](<https://cdn.sparkfun.com/datasheets/BreakoutBoards/WS2812B.pdf#page=2>) | body | 5 × 5 | WS2812B, 5 square. VDD and DOUT on left, DIN and VSS on right. Land centers routed to grid. |
-| `addressable-led-strip` | [Function](<https://learn.adafruit.com/adafruit-neopixel-uberguide/neopixel-strips>) | board | 73.66 × 10.16 | NeoPixel strip. Nominal 10 width. Kit uses a 7.62 pixel step. DIN to DOUT with paired supply rails. Length depends on count. |
+| `addressable-led-strip` | [Design](<https://suntechlite.com/wp-content/uploads/2023/06/WS2812B-Addressable-RGB-LED-Strip-Specification.pdf#page=2>) | board | 55.56 × 12 | Suntech STB-WS2812B-3PIN-RGB-144. Eight 5050 pixels at 144 per metre. Terminal tabs extend to the grid. The 3535 and 2020 options use kit spacing. |
 | `piezo-buzzer` | [Design](<https://www.farnell.com/cad/1662182.pdf#page=1>) | body | 12 × 12 | Piezo sounder, 12 diameter. Marked positive. Nominal 7.6 spacing snapped to 7.62. |
 | `active-buzzer` | [Example](<https://www.soberton.com/wp-content/uploads/2022/03/WST-1210T.pdf#page=1>) | body | 12 × 12 | WST-1210T example, 12 diameter. Positive marked. 7.6 lead pitch, integrated oscillator. |
 | `servo` | [Design](<https://towerpro.com.tw/product/sg90-analog/>) | body | 32 × 12.2 | SG90, 23 × 12.2 case, approx. 32 over tabs. Ground, positive, PWM on flying lead. |
 | `stepper-motor` | [Design](<https://www.pololu.com/product/2267/specs>) | body | 42.3 × 42.3 | NEMA 17 bipolar example, 42.3 square. Two isolated winding pairs. Lead order varies by harness. |
-| `biaxial-stepper` | [Function](<https://cdck-file-uploads-europe1.s3.dualstack.eu-west-1.amazonaws.com/arduino/original/3X/b/0/b0aa1434329fd55ba59f10d853612d71be1a5b07.pdf#page=4>) | body | 42.3 × 42.3 | Dual concentric shafts and two sets of windings. Kit uses a NEMA 17 face for clarity. No matching enclosure identified. [Face reference](https://www.pololu.com/product/2267/specs). |
+| `biaxial-stepper` | [Example](<https://cdn.hackaday.io/files/7872336795648/vd28-05.lbr>) | body | 64 × 35 | VID28-05 community EAGLE footprint. Case outline, mounting points, terminals and concentric shafts 22.5 from the left. External leads run to a grid header. |
 | `dpdt-relay` | [Design](<https://pellisonblog.wordpress.com/wp-content/uploads/2020/05/prc3a1tica_relc3aa.pdf#page=2>) | body | 20.5 × 10 | KEST KS2E-M-DC5, 21 × 10 maximum. Top view. From coil to common 7.62, then NC and NO at 5.08 intervals. |
 | `dc-motor` | [Design](<https://www.mabuchi-motor.co.jp/motorize/branch/motor/pdf/fa_130ra.pdf#page=1>) | body | 20.1 × 15.1 | FA-130RA end view, 20.1 × 15.1. Two brush leads. Propeller is an accessory. |
 | `dc-gear-motor` | [Example](<https://www.adafruit.com/product/3777>) | body | 69 × 22 | TT 1:48, overall 70 × 22 including tab. 69 body, 1 projection. Shaft and leads excluded. |
@@ -167,7 +165,7 @@ The [saved frame options](api.md) retain earlier coordinates. The table covers n
 | `logic-analyzer` | [Example](<https://www.mouser.com/pdfDocs/Product_Overview-SparkFun-USBLogicAnalyzer-24MH-z-8-Channel.pdf#page=1>) | body | 54.7 × 27.4 | 8-channel USB analyzer, 54.7 × 27.4. D0–7 and one shared ground. Duplicate ground omitted. |
 | `multimeter` | [Example](<https://www.hioki.com/e/products/design/3dview/3244.html>) | body | 55 × 109 | Hioki 3244 comparison for 55 × 109 case only. Kit jacks, ranges and display are independent. |
 | `pixel-meter` | Virtual | — | — | Virtual pixel readout. One DIN. No physical footprint. |
-| `analog-multiplexer-16-channel` | [Function](<https://www.sparkfun.com/sparkfun-analog-digital-mux-breakout-cd74hc4067.html>) | board | 48.26 × 18.29 | 16:1 mux breakout. Sixteen channels, four address bits, enable and common signal. Kit carrier layout. |
+| `analog-multiplexer-16-channel` | [Design](<https://cdn.sparkfun.com/datasheets/BreakoutBoards/Analog-Digital-Mux-Breakout-v11.zip>) | board | 40.64 × 17.78 | SparkFun BOB-09056 v1.1, rotated. C15 through C0 from left to right. Rows 15.24 apart with the SSOP-24 between them. |
 | `a4988-stepper-driver` | [Design](<https://www.pololu.com/file/0J1082/a4988-stepper-motor-driver-carrier-dimension-diagram.pdf#page=1>) | body | 15.19 × 20.27 | A4988 carrier, 15.24 × 20.32. Rows 12.7 apart. Logic power and motor power have separate return pins. |
 
 ## Integrated circuits
