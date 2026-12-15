@@ -36,8 +36,10 @@ function junction(zener) {
     zener ? 'Zener diode' : 'Silicon diode',
     5,
     (x, y) => {
-      const w = zener ? 14.4 : 20,
-        h = zener ? 7 : 10,
+      // Vishay DO-35 and DO-41, including the outline.
+      const mm = T.pitch / 2.54;
+      const w = (zener ? 3.85 : 5.1) * mm - 0.6,
+        h = (zener ? 1.65 : 2.6) * mm - 0.6,
         left = x - w / 2,
         top = y - h / 2;
       let s = rect(left, top, w, h, zener ? T['plastic-amber'] : T['plastic-black'], {
@@ -115,8 +117,8 @@ export function cartridgeFuse({ blown = false } = {}) {
       s += rect(left + 12, top + 1.2, 51.6, 2, '#ffffff', { 'fill-opacity': 0.65 });
       for (const end of [left, left + 63.6]) {
         s +=
-          rect(end, top - 0.8, 12, 17.6, T.metal, { rx: 1, ...edge(T, T['metal-edge'], 0.7) }) +
-          bevel(T, end, top - 0.8, 12, 17.6, 2, 1);
+          rect(end, top - 1.1, 12, 18.2, T.metal, { rx: 1, ...edge(T, T['metal-edge'], 0.7) }) +
+          bevel(T, end, top - 1.1, 12, 18.2, 2, 1);
         s += rect(end + 0.6, top + 2, 10.8, 2, '#ffffff', { 'fill-opacity': 0.62 });
       }
       return s;

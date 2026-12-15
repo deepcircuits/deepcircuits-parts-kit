@@ -2,11 +2,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { checkHardware } from './hardware.mjs';
 import { CARDS } from '../project/generators/cards.js';
 
 const { parts } = JSON.parse(readFileSync(new URL('../images/manifest.json', import.meta.url)));
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
+  await checkHardware(browser);
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -46,10 +48,14 @@ try {
     }
     for (const id of ['environment-sensor', 'accelerometer-and-gyro', 'pulse-oximeter', 'time-of-flight-sensor']) {
       const svg = draw(id);
-      const frame = svg.querySelector('rect[stroke-opacity="0.55"]').getBoundingClientRect();
+      // Compact GY-530 boards omit the silkscreen border around the optic.
+      // Check the package itself as well as the border wherever fitted.
+      const chip = svg.querySelector('[data-part="chip"]').getBoundingClientRect();
+      const frame = svg.querySelector('rect[stroke-opacity="0.55"]')?.getBoundingClientRect();
+      const clearance = Math.max(chip.bottom, frame?.bottom ?? 0);
       const pins = K.partPins(id).pins;
       const labels = [...svg.querySelectorAll('text')].filter(el => pins.some(p => p.name === el.textContent));
-      if (labels.length !== pins.length || labels.some(el => el.getBoundingClientRect().top < frame.bottom))
+      if (labels.length !== pins.length || labels.some(el => el.getBoundingClientRect().top < clearance))
         throw Error(`${id} has missing or obscured pin labels`);
     }
     draw('led-5-mm', { on: true });

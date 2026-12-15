@@ -1,6 +1,6 @@
 {
   "name": "@deepcircuits/parts-kit",
-  "version": "0.3.0-rc.0",
+  "version": "0.3.0-rc.1",
   "description": "Original electronic part artwork as SVG generators: physical parts on a shared 0.1-inch (2.54 mm) breadboard scale, with pins, materials and state hooks.",
   "keywords": [
     "electronics",
@@ -151,7 +151,7 @@
     "test": "npm run lint && npm run check",
     "lint": "eslint . && prettier --check src build.mjs",
     "format": "prettier --write src build.mjs",
-    "check": "node build.mjs && node gallery.mjs && node images.mjs && node checks/modules.mjs && node checks/esbuild.mjs && node checks/catalog.mjs && node checks/terminals.mjs && node checks/dimensions.mjs && node checks/element.mjs && node checks/hooks.mjs && node checks/overlaps.mjs && node checks/inventory.mjs && node checks/leads.mjs && node checks/standards.mjs && node checks/contrast.mjs"
+    "check": "node build.mjs && node gallery.mjs && node images.mjs && node checks/modules.mjs && node checks/esbuild.mjs && node checks/catalog.mjs && node checks/terminals.mjs && node checks/dimensions.mjs && node checks/hardware.mjs && node checks/element.mjs && node checks/hooks.mjs && node checks/overlaps.mjs && node checks/inventory.mjs && node checks/leads.mjs && node checks/standards.mjs && node checks/contrast.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

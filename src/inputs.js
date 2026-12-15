@@ -169,18 +169,13 @@ export function potentiometer(props) {
         ),
       );
   });
+  const side = (9.53 * p) / 2.54;
+  const inset = (w - side) / 2;
   s += tag(
     'body',
-    rect(
-      0.25 * p,
-      0.25 * p,
-      3.5 * p,
-      3.5 * p,
-      T['plastic-grey'],
-      Object.assign({ rx: 2 }, edge(T, T['plastic-grey-edge'])),
-    ),
+    rect(inset, inset, side, side, T['plastic-grey'], Object.assign({ rx: 2 }, edge(T, T['plastic-grey-edge']))),
   );
-  s += rect(0.25 * p, 0.25 * p, 3.5 * p, 3.5 * p, '#000000', { rx: 2, 'fill-opacity': 0.08 });
+  s += rect(inset, inset, side, side, '#000000', { rx: 2, 'fill-opacity': 0.08 });
   // The dial: an arc from min to max with end dots.
   const ra = 1.62 * p;
   const a0 = ((-135 - 90) * Math.PI) / 180;
@@ -266,13 +261,12 @@ export function slideSwitch(props) {
         Object.assign({ rx: 0.4 }, edge(T, T['metal-edge'], T['stroke-fine'])),
       ) + circle(3.7 * p, 1.25 * p, 0.9, T.hole),
     );
-  s += tag(
-    'body',
-    rect(0.4 * p, 0.5 * p, 3.2 * p, 1.5 * p, T.metal, Object.assign({ rx: 1 }, edge(T, T['metal-edge']))),
-  );
-  s +=
-    bevel(T, 0.4 * p, 0.5 * p, 3.2 * p, 1.5 * p, 1.2) +
-    rect(0.4 * p, 0.5 * p, 3.2 * p, 1.5 * p, sheen('metal'), { rx: 1, 'fill-opacity': 0.5 });
+  const bodyW = (8.5 * p) / 2.54;
+  const bodyH = (3.5 * p) / 2.54;
+  const x0 = (w - bodyW) / 2;
+  const y0 = 1.25 * p - bodyH / 2;
+  s += tag('body', rect(x0, y0, bodyW, bodyH, T.metal, Object.assign({ rx: 1 }, edge(T, T['metal-edge']))));
+  s += bevel(T, x0, y0, bodyW, bodyH, 1.2) + rect(x0, y0, bodyW, bodyH, sheen('metal'), { rx: 1, 'fill-opacity': 0.5 });
   s += rect(0.9 * p, 0.75 * p, 2.2 * p, 1.0 * p, T['plastic-black-edge'], { rx: 0.6 });
   const lx = pos === 1 ? 1.0 * p : 2.1 * p;
   s += el(
@@ -323,10 +317,12 @@ export function dipSwitch(props) {
   const w = (n + 1) * p;
   const cy = 2.3 * p;
   const h = 4.6 * p;
-  const bodyX = 0.5 * p;
-  const bodyW = n * p;
-  const bodyY = cy - 1.25 * p;
-  const bodyH = 2.5 * p;
+  // Omron A6D outline, with unchanged 0.3 inch row spacing.
+  const mm = p / 2.54;
+  const bodyW = n * p + 2.08 * mm;
+  const bodyX = (w - bodyW) / 2;
+  const bodyH = 6.6 * mm;
+  const bodyY = cy - bodyH / 2;
   const pins = [];
   for (let i = 0; i < n; i++) {
     const x = (i + 1) * p;
@@ -502,6 +498,8 @@ export function keypad(props) {
   const key = 3.9 * p;
   const sheetW = (cols - 1) * pitch + key + 6.6 * p;
   const sheetH = (rows - 1) * pitch + key + 8.2 * p;
+  // Parallax 27899 membrane. Keep the short tail's existing contact line.
+  const faceH = rows === 4 && cols === 4 ? (76 * p) / 2.54 : sheetH;
   const tailW = (rows + cols + 1) * p;
   const w = sheetW;
   const h = sheetH + 3.5 * p;
@@ -512,7 +510,7 @@ export function keypad(props) {
       T['board-inset'],
       T['board-inset'],
       sheetW - 2 * T['board-inset'],
-      sheetH - 2 * T['board-inset'],
+      faceH - 2 * T['board-inset'],
       T['plastic-black'],
       Object.assign({ rx: 1.2 * p }, edge(T, T['plastic-black-edge'])),
     ),
@@ -522,18 +520,18 @@ export function keypad(props) {
     T['board-inset'],
     T['board-inset'],
     sheetW - 2 * T['board-inset'],
-    sheetH - 2 * T['board-inset'],
+    faceH - 2 * T['board-inset'],
     2.4,
     1.2 * p,
   );
-  s += rect(1.2 * p, 1.2 * p, sheetW - 2.4 * p, sheetH - 2.4 * p, 'none', {
+  s += rect(1.2 * p, 1.2 * p, sheetW - 2.4 * p, faceH - 2.4 * p, 'none', {
     rx: 0.8 * p,
     stroke: '#ffffff',
     'stroke-width': T['stroke-fine'],
     'stroke-opacity': 0.25,
   });
   const x0 = (sheetW - ((cols - 1) * pitch + key)) / 2;
-  const y0 = 4.2 * p;
+  const y0 = 4.2 * p + (faceH - sheetH) / 2;
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
       const kx = x0 + c * pitch;
@@ -567,9 +565,9 @@ export function keypad(props) {
     'tail',
     rect(
       tx,
-      sheetH - 0.5 * p,
+      faceH - 0.5 * p,
       tailW,
-      4.0 * p,
+      h - faceH + 0.5 * p,
       T['plastic-black'],
       Object.assign({ rx: 0.4 * p }, edge(T, T['plastic-black-edge'], T['stroke-detail'])),
     ),

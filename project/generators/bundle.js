@@ -54,6 +54,7 @@ var PartsKit = (() => {
   }
   function terminal(pin2) {
     var _a;
+    if (pin2.role === "not connected") return { ...pin2, signal: "passive" };
     const signal = pinSignal(pin2.name);
     return {
       ...signal !== "passive" && { signal },
@@ -1083,14 +1084,14 @@ var PartsKit = (() => {
     const w = 1.3 * 3.78;
     const h = 2.9 * 3.78;
     let s = "";
-    const n = leads === 5 ? 3 : 2;
+    const n = leads >= 5 ? 3 : 2;
     for (let i = 0; i < n; i++) {
       const ly = y + h / 2 + (i - (n - 1) / 2) * 0.95 * 3.78 - 1;
       s += rect(x - 1.8, ly, 1.8, 2, T.lead, { rx: 0.2 });
     }
-    const m = leads === 5 ? 2 : 1;
+    const m = leads - n;
     for (let j = 0; j < m; j++) {
-      const ry = y + h / 2 + (j - (m - 1) / 2) * 1.9 * 3.78 - 1;
+      const ry = y + h / 2 + (j - (m - 1) / 2) * (m === 3 ? 0.95 : 1.9) * 3.78 - 1;
       s += rect(x + w, ry, 1.8, 2, T.lead, { rx: 0.2 });
     }
     s += rect(x, y, w, h, T.chip, Object.assign({ rx: 0.4 }, edge(T, T["chip-edge"], T["stroke-detail"])));
@@ -1212,6 +1213,23 @@ var PartsKit = (() => {
     s += rect(bx + 1.2, y + 1.2, bw - 2.4, 1.6, "#ffffff", { rx: 0.8, "fill-opacity": T["opacity-light"] * 0.5 });
     s += text(cx, y + bh / 2 - 0.4, lines[0], PIN_LABEL, T["chip-print"], { "font-weight": 600 }) + text(cx, y + bh / 2 + PIN_LABEL + 0.2, lines[1], PIN_LABEL, T["chip-print"]);
     return s;
+  }
+  function timeOfFlightPackage(T, cx, mid) {
+    const mm = T.pitch / 2.54;
+    let chipS = "";
+    const x = cx - 2.2 * mm, y = mid - 1.2 * mm;
+    chipS += rect(x, y, 4.4 * mm, 2.4 * mm, T.chip, { rx: 1.1, ...edge(T, T["chip-edge"], 0.7) });
+    chipS += bevel(T, x, y, 4.4 * mm, 2.4 * mm, 0.75, 1.1);
+    for (const [offset, radius] of [
+      [-1.15, 0.72],
+      [1.2, 0.49]
+    ]) {
+      const lensX = cx + offset * mm;
+      chipS += circle(lensX, mid, radius * mm, T.glass, edge(T, T["metal-edge"], 0.5));
+      chipS += circle(lensX, mid, radius * mm - 0.35, sheen("lens"), { "fill-opacity": 0.9 });
+    }
+    chipS += line(cx + 0.45, y + 1.3, cx + 0.45, y + 2.4 * mm - 1.3, T["chip-edge"], 0.65);
+    return chipS;
   }
   var init_pieces = __esm({
     "src/pieces.js"() {
@@ -2103,7 +2121,7 @@ var PartsKit = (() => {
       const aa2 = spec.d === 14.5;
       const oldWidth = spec.cells * (spec.d + 0.8) + 3.2;
       const oldHeight = spec.l + 11.2;
-      const [width, length] = legacy ? [oldWidth, oldHeight] : aa2 ? { 2: [32.9, 59.5], 4: [63, 58], 6: [93, 58] }[spec.cells] : [41, 76.12];
+      const [width, length] = legacy ? [oldWidth, oldHeight] : aa2 ? { 2: [32.9, 59.5], 4: [63, 58], 6: [93, 57] }[spec.cells] : [41, 76.12];
       w = width * mm;
       const trayH = length * mm;
       const pitch = (w - 2 * wall) / spec.cells;
@@ -2127,7 +2145,8 @@ var PartsKit = (() => {
         const x = wall + i * pitch + (pitch - cellW) / 2;
         const y = trayTop + wall + contact;
         const up = i % 2 === 0;
-        s += rect(x - 0.2 * mm, trayTop + wall, cellW + 0.4 * mm, trayH - 2 * wall, "#000000", {
+        const clearance = Math.min(0.4 * mm, pitch - cellW);
+        s += rect(x - clearance / 2, trayTop + wall, cellW + clearance, trayH - 2 * wall, "#000000", {
           rx: 1,
           "fill-opacity": 0.3
         });
@@ -2173,7 +2192,7 @@ var PartsKit = (() => {
     const code = String(marking != null ? marking : bead ? "106" : "104J").slice(0, 6);
     let s = wire(c - lead2, 2 * p, c - lead2, h) + wire(c + lead2, 2 * p, c + lead2, h);
     if (bead) {
-      const d = `M${c} 1 C1 1 0 15 3 24 Q4 29 5 31 Q7 33 ${c} 29 Q17 33 18 31 Q22 24 21 13 Q21 1 ${c} 1Z`;
+      const d = `M${c} 1 C2 1 1 15 3 24 Q4 29 5 31 Q7 33 ${c} 29 Q17 33 18 31 Q21 24 21 13 Q21 1 ${c} 1Z`;
       s += tag("body", path(d, T["plastic-amber"], edge(T, T["band-brown"], 0.85)));
       s += path("M5 12Q6 5 11 4", "none", {
         stroke: "#fff",
@@ -3510,14 +3529,14 @@ var PartsKit = (() => {
     const w = 11 * p;
     const leftX = 0.5 * p;
     const rightX = w - 0.5 * p;
-    const ant = 2.1 * p;
-    const top = ant + 0.8 * p;
+    const ant = 2.4 * p;
+    const top = ant + 0.5 * p;
     const rows = Math.max(left.length, right.length);
     const h = Math.max(21.5 * p, top + (rows - 0.4) * p);
     let s = "";
     s += board({
       width: w,
-      height: h - ant,
+      height: h - ant - 0.1 * p,
       y: ant,
       finish: fin,
       holes: false,
@@ -4116,15 +4135,16 @@ var PartsKit = (() => {
     const top = 0.5 * p;
     const cx = 4.3 * p;
     let s = "";
-    s += board({ width: w, height: h, finish: fin, holes: false, mark: { x: 5.4 * p, y: 15.6 * p, size: 0.7 * p } });
-    [
-      [2.6 * p, 2 * p],
-      [5.9 * p, 2 * p],
-      [2.6 * p, 18 * p],
-      [5.7 * p, 18 * p]
-    ].forEach((c) => {
-      s += hole(T, c[0], c[1], T["mount-hole-radius"]);
+    const mm = p / 2.54;
+    const pcb = board({
+      width: 21 * mm,
+      height: h,
+      finish: fin,
+      holes: false,
+      mark: { x: 5.4 * p, y: 15.6 * p, size: 0.7 * p }
     });
+    s += el("g", { transform: `translate(${r2((w - 21 * mm) / 2)} 0)` }, pcb);
+    for (const x of [cx - 5.7 * mm, cx + 5.7 * mm]) for (const y of [2 * mm, h - 2 * mm]) s += hole(T, x, y, 1.05 * mm);
     left.forEach((_, k) => {
       const y = top + k * p;
       s += trace(T, fin, [
@@ -4144,8 +4164,8 @@ var PartsKit = (() => {
     s += via(T, 3 * p, 14.6 * p) + via(T, 6 * p, 14.6 * p) + via(T, 5.9 * p, 7.2 * p);
     s += microUsb(T, cx, T["board-inset"], 2.6 * p, 1.5 * p, "up");
     s += indicator({
-      x: 2.3 * p,
-      y: 0.6 * p,
+      x: 2.55 * p,
+      y: 1.72 * p,
       size: 0.6 * p,
       color: "green",
       on: ind.user,
@@ -4163,43 +4183,39 @@ var PartsKit = (() => {
         transform: `rotate(-90 ${r2(2.3 * p)} ${r2(9.3 * p)})`
       });
     const dbg = header({
-      x: leftX + 2 * p,
+      // Optional electrically active debug pads share the main header grid.
+      x: props.debugPins === false ? cx - p : leftX + 2 * p,
       y: top + 19 * p,
       labels: ["SWCLK", "GND", "SWDIO"],
       kind: "pad",
       silk: f.silk,
       size: PIN_LABEL
     });
-    s += text(cx, h - 1.45 * p, "DEBUG", PIN_LABEL, f.silk);
-    const lh = header({
-      x: leftX,
-      y: top,
-      axis: "y",
-      labels: left.map(silkName),
-      kind: "pad",
-      side: "right",
-      silk: f.silk,
-      size: PIN_LABEL,
-      names: left
-    });
-    const rh = header({
-      x: rightX,
-      y: top,
-      axis: "y",
-      labels: right.map(silkName),
-      kind: "pad",
-      side: "left",
-      silk: f.silk,
-      size: PIN_LABEL,
-      names: right
-    });
-    s += lh.svg + rh.svg + dbg.svg.replace(/<text[^>]*>[^<]*<\/text>/g, "");
+    s += text(cx, h - 1.55 * p, "DEBUG", PIN_LABEL, f.silk);
+    function picoRow(names, x, side) {
+      return names.map((name, index) => {
+        const y = top + index * p;
+        const corner = index === 0 || index === 19;
+        s += pin({ x, y, kind: "pad", label: corner ? void 0 : silkName(name), side, silk: f.silk, size: PIN_LABEL });
+        if (corner) {
+          const before = side === "left";
+          s += text(x + (before ? -4 : 4), index ? h - 0.6 : 3.05, silkName(name), PIN_LABEL, f.silk, {
+            "text-anchor": before ? "end" : "start"
+          });
+        }
+        return { name, x, y };
+      });
+    }
+    const lh = picoRow(left, leftX, "right");
+    const rh = picoRow(right, rightX, "left");
+    const pads = dbg.svg.replace(/<text[^>]*>[^<]*<\/text>/g, "");
+    s += props.debugPins === false ? pads.replaceAll('data-part="pin"', 'data-part="debug-pad"') : pads;
     return art(
       w,
       h,
       props.description || props.label || "Raspberry Pi Pico",
       s,
-      lh.pins.concat(rh.pins, props.debugPins === false ? [] : dbg.pins)
+      lh.concat(rh, props.debugPins === false ? [] : dbg.pins)
     );
   }
   function nucleo32BoardTemplate(props) {
@@ -6823,18 +6839,7 @@ var PartsKit = (() => {
       const ic = props.ic || "soic";
       let chipS = "";
       if (ic === "tof") {
-        const x = cx - 2.2 * mm, y = mid - 1.2 * mm;
-        chipS += rect(x, y, 4.4 * mm, 2.4 * mm, T.chip, { rx: 1.1, ...edge(T, T["chip-edge"], 0.7) });
-        chipS += bevel(T, x, y, 4.4 * mm, 2.4 * mm, 0.75, 1.1);
-        for (const [offset, radius] of [
-          [-1.15, 0.72],
-          [1.2, 0.49]
-        ]) {
-          const lensX = cx + offset * mm;
-          chipS += circle(lensX, mid, radius * mm, T.glass, edge(T, T["metal-edge"], 0.5));
-          chipS += circle(lensX, mid, radius * mm - 0.35, sheen("lens"), { "fill-opacity": 0.9 });
-        }
-        chipS += line(cx + 0.45, y + 1.3, cx + 0.45, y + 2.4 * mm - 1.3, T["chip-edge"], 0.65);
+        chipS += timeOfFlightPackage(T, cx, mid);
       } else if (ic === "optical") {
         const x = cx - 2.8 * mm;
         const y = mid - 1.65 * mm;
@@ -7802,8 +7807,14 @@ var PartsKit = (() => {
     const n = [2, 4, 8].includes(Number(props.channels)) ? Number(props.channels) : 4;
     const fin = props.finish || "blue";
     const f = finish(T, fin);
-    const w = (7 * n + 2) * p;
-    const h = 21 * p;
+    const legacy = props.frame === "legacy";
+    const [width, height] = { 2: [41, 50], 4: [75, 55], 8: [138, 56] }[n];
+    const w = legacy ? (7 * n + 2) * p : width * mm;
+    const h = legacy ? 21 * p : height * mm;
+    const compact = !legacy && n === 2;
+    const row = legacy ? 19.8 : compact ? 18.8 : 20.8;
+    const span = legacy ? 7 * n + 2 : Math.round(w / p);
+    const origin = (w - span * p) / 2;
     const ind = { power: false, ...props.indicators };
     const status = props.status || [];
     let s = "";
@@ -7811,15 +7822,24 @@ var PartsKit = (() => {
     const contacts = [];
     for (let i = 0; i < n; i++) {
       const k = i + 1;
-      const cx = (4.5 + 7 * i) * p;
+      const step = !legacy && n === 8 ? 6.5 : 7;
+      const cx = w / 2 + (i - (n - 1) / 2) * step * p;
+      const terminalX = origin + (Math.round((cx - origin) / p - 0.5) + 0.5) * p;
       const ty = 1.2 * p;
       const th = 3.2 * p;
       s += tag(
         "terminal",
-        rect(cx - 3 * p, ty, 6 * p, th, T["plastic-blue"], Object.assign({ rx: 1 }, edge(T, T["plastic-blue-edge"]))) + bevel(T, cx - 3 * p, ty, 6 * p, th, 1.6, 1)
+        rect(
+          terminalX - 3 * p,
+          ty,
+          6 * p,
+          th,
+          T["plastic-blue"],
+          Object.assign({ rx: 1 }, edge(T, T["plastic-blue-edge"]))
+        ) + bevel(T, terminalX - 3 * p, ty, 6 * p, th, 1.6, 1)
       );
       ["NO", "COM", "NC"].forEach((name, j) => {
-        const x = cx + (j - 1) * 2 * p;
+        const x = terminalX + (j - 1) * 2 * p;
         s += terminalScrew(T, x, 2.8 * p) + text(x, 5.3 * p, name, PIN_LABEL, f.silk);
         contacts.push({ name: `${name}${k}`, x, y: 2.8 * p });
       });
@@ -7854,8 +7874,8 @@ var PartsKit = (() => {
     }
     const inputs = ["GND", ...Array.from({ length: n }, (_, i) => `IN${i + 1}`), "VCC"];
     const hdr = header({
-      x: 1.5 * p,
-      y: 19.8 * p,
+      x: origin + 1.5 * p,
+      y: row * p,
       axis: "x",
       labels: inputs,
       kind: "pad",
@@ -7864,20 +7884,20 @@ var PartsKit = (() => {
       size: PIN_LABEL
     });
     const lx = (n + 3.8) * p;
-    s += silkFrame(T, f, lx, 19.45 * p, 0.7 * p, 0.7 * p) + indicator({
+    s += silkFrame(T, f, lx, (row - 0.35) * p, 0.7 * p, 0.7 * p) + indicator({
       x: lx,
-      y: 19.45 * p,
+      y: (row - 0.35) * p,
       size: 0.7 * p,
       color: "red",
       on: !!ind.power,
       hook: "power-led",
       state: "power-led",
       finish: fin
-    }) + text(lx + 0.9 * p, 20.05 * p, "PWR", PIN_LABEL, f.silk, { "text-anchor": "start" });
-    const jx = w - 3.5 * p;
+    }) + text(lx + 0.9 * p, (row + 0.25) * p, "PWR", PIN_LABEL, f.silk, { "text-anchor": "start" });
+    const jx = origin + (span - (!legacy && n === 4 ? 4.5 : 3.5)) * p;
     const block = header({
       x: jx,
-      y: 19.8 * p,
+      y: row * p,
       axis: "x",
       labels: ["GND", "VCC", "JD-VCC"],
       kind: "pad",
@@ -7886,19 +7906,19 @@ var PartsKit = (() => {
       silk: f.silk,
       size: PIN_LABEL
     });
-    s += text((n + 6 + 7 * n - 1.6) * 0.5 * p, 20.15 * p, `${n}-CH RELAY`, PIN_LABEL, f.silk, { "font-weight": 600 });
+    s += text((lx + 2.2 * p + jx) / 2, (row + 0.35) * p, `${n}-CH RELAY`, PIN_LABEL, f.silk, { "font-weight": 600 });
     s += hdr.svg + block.svg;
     if (props.jumper !== false)
       s += tag(
         "jumper",
         rect(
           jx + 0.55 * p,
-          19.45 * p,
+          (row - 0.35) * p,
           1.9 * p,
           0.75 * p,
           T["plastic-black"],
           Object.assign({ rx: 0.3 }, edge(T, T["plastic-black-edge"], T["stroke-fine"]))
-        ) + rect(jx + 0.7 * p, 19.55 * p, 1.6 * p, 0.25 * p, "#ffffff", { rx: 0.2, "fill-opacity": 0.18 })
+        ) + rect(jx + 0.7 * p, (row - 0.25) * p, 1.6 * p, 0.25 * p, "#ffffff", { rx: 0.2, "fill-opacity": 0.18 })
       );
     const jd = block.pins[2];
     return art(w, h, `${n}-channel relay module with optocoupled inputs`, s, [
@@ -9129,7 +9149,7 @@ var PartsKit = (() => {
           "stroke-opacity": 0.85
         }) + circle(cx, r2(pcy), pr - 0.8 * mm, T.pad, { "fill-opacity": 0.35 })
       );
-      s += sot23(T, X(4.4), by + 9.6 * mm, 5);
+      s += sot23(T, X(4.4), by + 9.6 * mm, 6);
       s += silkFrame(T, f, cx - 5.6 * mm, by + 10.6 * mm, 0.6 * p, 0.6 * p) + indicator({
         x: cx - 5.6 * mm,
         y: by + 10.6 * mm,
@@ -9639,7 +9659,18 @@ var PartsKit = (() => {
     const cy = 4.2 * p;
     const rr = 9 * mm;
     const rm = 8 * mm;
-    s += board({ width: w, height: bh, finish: fin, holes: false, mark: { x: w - 1.3 * p, y: 9.6 * p, size: 0.7 * p } });
+    s += el(
+      "g",
+      { transform: `translate(${r2(cx - 10 * mm)} 0)` },
+      board({
+        y: bh - 32 * mm,
+        width: 20 * mm,
+        height: 32 * mm,
+        finish: fin,
+        holes: false,
+        mark: { x: w - 1.3 * p, y: 9.6 * p, size: 0.7 * p }
+      })
+    );
     [
       [0.75 * p, 8.7 * p],
       [w - 0.75 * p, 8.7 * p]
@@ -9957,14 +9988,53 @@ var PartsKit = (() => {
       finish: finishOf(props)
     });
   }
-  function touchSensor(props) {
-    return smallSensorBoardTemplate({
-      element: "touch",
-      pins: ["SIG", "VCC", "GND"],
-      labels: ["SIG", "VCC", "GND"],
-      indicators: { out: !!(props && props.indicators && props.indicators.out === true) },
-      finish: finishOf(props, "red")
+  function touchSensor(props = {}) {
+    var _a;
+    if (props.frame === "legacy")
+      return smallSensorBoardTemplate({
+        element: "touch",
+        pins: ["SIG", "VCC", "GND"],
+        labels: ["SIG", "VCC", "GND"],
+        indicators: { out: !!(props && props.indicators && props.indicators.out === true) },
+        finish: finishOf(props, "red")
+      });
+    const T = tokens();
+    const mm = T.pitch / 2.54;
+    const w = 11 * mm;
+    const h = 14.7 * mm;
+    const fin = finishOf(props, "red");
+    const f = finish(T, fin);
+    const x = w / 2 - T.pitch;
+    const edgePins = edgeHeader(T, { names: ["GND", "SIG", "VCC"], at: h, from: x });
+    const labels = header({
+      x,
+      y: edgePins.pads[0].y,
+      labels: ["GND", "I/O", "VCC"],
+      kind: "print",
+      side: "above",
+      silk: f.silk
     });
+    let s = board({ width: w, height: h, finish: fin, holes: false });
+    s += sot23(T, 4.85 * mm, 1.2 * mm, 6);
+    s += framed(T, f, "resistor", 1.1 * mm, 1.3 * mm, true);
+    s += framed(T, f, "capacitor", 8.3 * mm, 1.3 * mm, true);
+    for (const [i, label] of ["A", "B"].entries()) {
+      const at = (2 + 3.3 * i) * mm;
+      s += text(at, 5.9 * mm, label, PIN_LABEL, f.silk);
+      for (const side of [-1, 1]) s += rect(at + side * 2.1 - 1.6, 6.35 * mm, 3.2, 4.2, T.pad, { rx: 0.4 });
+    }
+    s += indicator({
+      x: 8 * mm,
+      y: 5.6 * mm,
+      size: 0.7 * T.pitch,
+      color: "red",
+      on: !!((_a = props.indicators) == null ? void 0 : _a.out),
+      hook: "out-led",
+      finish: fin
+    });
+    s += edgePins.svg + labels.svg;
+    const [gnd, signal, vcc] = edgePins.pins;
+    return art(w, h + 6 * mm, "Touch sensor", s, [signal, vcc, gnd]);
   }
   function photoInterrupter(props) {
     return smallSensorBoardTemplate({
@@ -10172,7 +10242,15 @@ var PartsKit = (() => {
       -1
     );
     s += hdr.svg;
-    return art(w, h, "Voltage sensor module", s, [...terminal2.pins, ...hdr.pins]);
+    const [input, ground] = terminal2.pins;
+    const [output, spare, common] = hdr.pins;
+    return art(w, h, "Voltage sensor module", s, [
+      { ...input, signal: "passive", role: "measurement input" },
+      ground,
+      { ...output, role: "divider output" },
+      { ...spare, role: "not connected" },
+      { ...common, signal: "ground" }
+    ]);
   }
   function acs712Module(props) {
     props = props || {};
@@ -10254,15 +10332,46 @@ var PartsKit = (() => {
     });
   }
   function vl53l0xModule(props) {
-    return moduleTemplate({
-      label: "VL53L0X",
-      pins: ["VCC", "GND", "SCL", "SDA", "GPIO1", "XSHUT"],
-      part: "chip",
-      ic: "tof",
-      width: 25,
-      height: 15,
-      finish: finishOf(props, "purple")
+    const T = tokens();
+    const mm = T.pitch / 2.54;
+    const w = 25 * mm;
+    const h = 15 * mm;
+    const y = h - 10.7 * mm;
+    const fin = finishOf(props, "purple");
+    const f = finish(T, fin);
+    const cx = w / 2;
+    const cy = y + 2.4 * mm;
+    const hdr = header({
+      x: r2(cx - 2.5 * T.pitch),
+      y: h - 0.6 * T.pitch,
+      labels: ["VCC", "GND", "SCL", "SDA", "GPIO1", "XSHUT"],
+      side: "above",
+      silk: f.silk,
+      rotate: true
     });
+    let s = board({
+      width: w,
+      height: h - y,
+      y,
+      finish: fin,
+      title: "VL53L0X",
+      titleX: 6.3 * mm,
+      titleY: cy + 1.45,
+      titleSize: PIN_LABEL,
+      mark: { x: w - 3.4 * mm, y: cy + 1.1 * mm, size: 2 * mm }
+    });
+    for (const [i, pad] of hdr.pins.entries()) {
+      const dx = (2.5 - i) * 1.6;
+      s += trace(T, fin, [
+        [pad.x, pad.y - 17],
+        [pad.x + dx, cy + 5],
+        [cx + dx, cy]
+      ]);
+    }
+    s += tag("chip", timeOfFlightPackage(T, cx, cy));
+    s += smd(T, "capacitor", 16 * mm, cy - 2.4, true);
+    s += smd(T, "resistor", 19 * mm, cy - 2.4, true);
+    return art(w, h, "VL53L0X module", s + hdr.svg, hdr.pins);
   }
   function max30102Module(props) {
     return moduleTemplate({
@@ -10315,7 +10424,8 @@ var PartsKit = (() => {
       zener ? "Zener diode" : "Silicon diode",
       5,
       (x, y) => {
-        const w = zener ? 14.4 : 20, h = zener ? 7 : 10, left = x - w / 2, top = y - h / 2;
+        const mm = T.pitch / 2.54;
+        const w = (zener ? 3.85 : 5.1) * mm - 0.6, h = (zener ? 1.65 : 2.6) * mm - 0.6, left = x - w / 2, top = y - h / 2;
         let s = rect(left, top, w, h, zener ? T["plastic-amber"] : T["plastic-black"], {
           rx: 1.6,
           ...edge(T, T["chip-edge"], 0.6)
@@ -10378,7 +10488,7 @@ var PartsKit = (() => {
         );
         s += rect(left + 12, top + 1.2, 51.6, 2, "#ffffff", { "fill-opacity": 0.65 });
         for (const end of [left, left + 63.6]) {
-          s += rect(end, top - 0.8, 12, 17.6, T.metal, { rx: 1, ...edge(T, T["metal-edge"], 0.7) }) + bevel(T, end, top - 0.8, 12, 17.6, 2, 1);
+          s += rect(end, top - 1.1, 12, 18.2, T.metal, { rx: 1, ...edge(T, T["metal-edge"], 0.7) }) + bevel(T, end, top - 1.1, 12, 18.2, 2, 1);
           s += rect(end + 0.6, top + 2, 10.8, 2, "#ffffff", { "fill-opacity": 0.62 });
         }
         return s;
@@ -10614,18 +10724,13 @@ var PartsKit = (() => {
         )
       );
     });
+    const side = 9.53 * p / 2.54;
+    const inset = (w - side) / 2;
     s += tag(
       "body",
-      rect(
-        0.25 * p,
-        0.25 * p,
-        3.5 * p,
-        3.5 * p,
-        T["plastic-grey"],
-        Object.assign({ rx: 2 }, edge(T, T["plastic-grey-edge"]))
-      )
+      rect(inset, inset, side, side, T["plastic-grey"], Object.assign({ rx: 2 }, edge(T, T["plastic-grey-edge"])))
     );
-    s += rect(0.25 * p, 0.25 * p, 3.5 * p, 3.5 * p, "#000000", { rx: 2, "fill-opacity": 0.08 });
+    s += rect(inset, inset, side, side, "#000000", { rx: 2, "fill-opacity": 0.08 });
     const ra = 1.62 * p;
     const a0 = (-135 - 90) * Math.PI / 180;
     const a1 = (135 - 90) * Math.PI / 180;
@@ -10699,11 +10804,12 @@ var PartsKit = (() => {
         Object.assign({ rx: 0.4 }, edge(T, T["metal-edge"], T["stroke-fine"]))
       ) + circle(3.7 * p, 1.25 * p, 0.9, T.hole)
     );
-    s += tag(
-      "body",
-      rect(0.4 * p, 0.5 * p, 3.2 * p, 1.5 * p, T.metal, Object.assign({ rx: 1 }, edge(T, T["metal-edge"])))
-    );
-    s += bevel(T, 0.4 * p, 0.5 * p, 3.2 * p, 1.5 * p, 1.2) + rect(0.4 * p, 0.5 * p, 3.2 * p, 1.5 * p, sheen("metal"), { rx: 1, "fill-opacity": 0.5 });
+    const bodyW = 8.5 * p / 2.54;
+    const bodyH = 3.5 * p / 2.54;
+    const x0 = (w - bodyW) / 2;
+    const y0 = 1.25 * p - bodyH / 2;
+    s += tag("body", rect(x0, y0, bodyW, bodyH, T.metal, Object.assign({ rx: 1 }, edge(T, T["metal-edge"]))));
+    s += bevel(T, x0, y0, bodyW, bodyH, 1.2) + rect(x0, y0, bodyW, bodyH, sheen("metal"), { rx: 1, "fill-opacity": 0.5 });
     s += rect(0.9 * p, 0.75 * p, 2.2 * p, 1 * p, T["plastic-black-edge"], { rx: 0.6 });
     const lx = pos === 1 ? 1 * p : 2.1 * p;
     s += el(
@@ -10745,10 +10851,11 @@ var PartsKit = (() => {
     const w = (n + 1) * p;
     const cy = 2.3 * p;
     const h = 4.6 * p;
-    const bodyX = 0.5 * p;
-    const bodyW = n * p;
-    const bodyY = cy - 1.25 * p;
-    const bodyH = 2.5 * p;
+    const mm = p / 2.54;
+    const bodyW = n * p + 2.08 * mm;
+    const bodyX = (w - bodyW) / 2;
+    const bodyH = 6.6 * mm;
+    const bodyY = cy - bodyH / 2;
     const pins = [];
     for (let i = 0; i < n; i++) {
       const x = (i + 1) * p;
@@ -10894,6 +11001,7 @@ var PartsKit = (() => {
     const key = 3.9 * p;
     const sheetW = (cols - 1) * pitch + key + 6.6 * p;
     const sheetH = (rows - 1) * pitch + key + 8.2 * p;
+    const faceH = rows === 4 && cols === 4 ? 76 * p / 2.54 : sheetH;
     const tailW = (rows + cols + 1) * p;
     const w = sheetW;
     const h = sheetH + 3.5 * p;
@@ -10904,7 +11012,7 @@ var PartsKit = (() => {
         T["board-inset"],
         T["board-inset"],
         sheetW - 2 * T["board-inset"],
-        sheetH - 2 * T["board-inset"],
+        faceH - 2 * T["board-inset"],
         T["plastic-black"],
         Object.assign({ rx: 1.2 * p }, edge(T, T["plastic-black-edge"]))
       )
@@ -10914,18 +11022,18 @@ var PartsKit = (() => {
       T["board-inset"],
       T["board-inset"],
       sheetW - 2 * T["board-inset"],
-      sheetH - 2 * T["board-inset"],
+      faceH - 2 * T["board-inset"],
       2.4,
       1.2 * p
     );
-    s += rect(1.2 * p, 1.2 * p, sheetW - 2.4 * p, sheetH - 2.4 * p, "none", {
+    s += rect(1.2 * p, 1.2 * p, sheetW - 2.4 * p, faceH - 2.4 * p, "none", {
       rx: 0.8 * p,
       stroke: "#ffffff",
       "stroke-width": T["stroke-fine"],
       "stroke-opacity": 0.25
     });
     const x0 = (sheetW - ((cols - 1) * pitch + key)) / 2;
-    const y0 = 4.2 * p;
+    const y0 = 4.2 * p + (faceH - sheetH) / 2;
     for (let r = 0; r < rows; r++)
       for (let c = 0; c < cols; c++) {
         const kx = x0 + c * pitch;
@@ -10954,9 +11062,9 @@ var PartsKit = (() => {
       "tail",
       rect(
         tx,
-        sheetH - 0.5 * p,
+        faceH - 0.5 * p,
         tailW,
-        4 * p,
+        h - faceH + 0.5 * p,
         T["plastic-black"],
         Object.assign({ rx: 0.4 * p }, edge(T, T["plastic-black-edge"], T["stroke-detail"]))
       )
@@ -11944,7 +12052,7 @@ var PartsKit = (() => {
       inner
     );
     if (!tt) {
-      const R = 10.2 * mm;
+      const R = 10.05 * mm;
       const fan = 16 * mm;
       w = 13 * p;
       cx = w / 2;
@@ -12002,16 +12110,16 @@ var PartsKit = (() => {
         cy
       );
     } else {
-      const gh = 22.5 * mm;
+      const gh = 22 * mm;
       const ch = 15.1 * mm;
       const cap2 = 2.4 * mm;
-      const canX = 1.6 * p;
+      const canX = 1.5 * mm;
       const canL = 25 * mm;
       const gx = canX + cap2 + canL;
-      const gl = 37 * mm;
-      w = Math.ceil((gx + gl + 0.5 * p) / p) * p;
-      cy = 0.5 * p + gh / 2;
-      h = 0.5 * p + gh + 2.7 * p;
+      const gl = 41.6 * mm;
+      w = Math.ceil((gx + gl + 0.5 * mm) / p) * p;
+      cy = 0.5 * p + 11.25 * mm;
+      h = cy + 11.25 * mm + 2.7 * p;
       cx = gx + gl - 11.3 * mm;
       leads = twoLeads(
         T,
@@ -12807,9 +12915,9 @@ var PartsKit = (() => {
   // src/snapBattery.js
   function snapBattery({ frame = "standard", voltage = 9 } = {}) {
     const rating = Number.isFinite(voltage) ? voltage : 9;
-    const compact = frame !== "standard";
+    const compact = frame === "compact" || frame === "legacy";
     const T = tokens(), w = compact ? 48 : 10.4 * T.pitch, h = compact ? 64 : 19 * T.pitch;
-    const cx = w / 2, offset = frame === "legacy" ? 8 : compact ? T.pitch : 2 * T.pitch, top = compact ? 10 : 14, side = compact ? 7 : 1;
+    const cx = w / 2, offset = frame === "legacy" ? 8 : compact ? T.pitch : (frame === "v02" ? 2 : 2.5) * T.pitch, top = compact ? 10 : 14, side = compact ? 7 : 1;
     const caseWidth = w - 2 * side, band = h * 0.4;
     const pins = [
       { name: "+", x: cx - offset, y: 0 },
@@ -12944,7 +13052,7 @@ var PartsKit = (() => {
       return 2 * p + (k - 1) * p;
     };
     const mm = p / 2.54;
-    const bw = rails ? w - 2 * T["board-inset"] : 46 * mm;
+    const bw = cols === 63 ? 163 * mm - 2 * T["board-inset"] : rails ? w - 2 * T["board-inset"] : 46 * mm;
     const bh = rails ? h - 2 * T["board-inset"] : 34.5 * mm;
     const bx = (w - bw) / 2;
     const by = (h - bh) / 2;
@@ -12977,7 +13085,7 @@ var PartsKit = (() => {
       "fill-opacity": T["opacity-light"]
     });
     s += strip(0) + strip(5);
-    const letterX = rails ? 0.9 * p : bx + 1.2 * mm;
+    const letterX = rails ? (bx + colX(1)) / 2 : bx + 1.2 * mm;
     let labels = "";
     for (let i = 0; i < 10; i++) {
       const y = rowY[letters[i]] + 1.9;

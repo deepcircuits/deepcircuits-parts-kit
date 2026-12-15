@@ -1557,9 +1557,9 @@ export function espDevKitTemplate(props) {
 }
 
 /**
- * The ESP32-DevKitC V4 measured from Espressif's photograph of the board:
- * 27.9 x 54.6 mm in black, the two rows 1 inch apart running nearly end to end,
- * the WROOM module over the first seven rows with its antenna 5 mm past the
+ * The ESP32-DevKitC V4 has a 27.94 x 48.26 mm black PCB. Keep the existing
+ * 21.5 pitch frame and header centres, with the 1 inch gap between rows.
+ * The WROOM module sits over the first seven rows with its antenna past the
  * board's top edge, then the regulator, the USB bridge and the red power
  * LED, EN beside the left row and BOOT beside the right either side of the
  * micro USB. No user LED.
@@ -1576,14 +1576,14 @@ function devKitC(props) {
   const w = 11 * p;
   const leftX = 0.5 * p;
   const rightX = w - 0.5 * p;
-  const ant = 2.1 * p;
-  const top = ant + 0.8 * p;
+  const ant = 2.4 * p;
+  const top = ant + 0.5 * p;
   const rows = Math.max(left.length, right.length);
   const h = Math.max(21.5 * p, top + (rows - 0.4) * p);
   let s = '';
   s += board({
     width: w,
-    height: h - ant,
+    height: h - ant - 0.1 * p,
     y: ant,
     finish: fin,
     holes: false,
@@ -2302,15 +2302,18 @@ export function picoBoardTemplate(props) {
   const top = 0.5 * p;
   const cx = 4.3 * p;
   let s = '';
-  s += board({ width: w, height: h, finish: fin, holes: false, mark: { x: 5.4 * p, y: 15.6 * p, size: 0.7 * p } });
-  [
-    [2.6 * p, 2.0 * p],
-    [5.9 * p, 2.0 * p],
-    [2.6 * p, 18.0 * p],
-    [5.7 * p, 18.0 * p],
-  ].forEach(c => {
-    s += hole(T, c[0], c[1], T['mount-hole-radius']);
+  // Fit the PCB inside the saved frame. Mounting centers are 11.4 mm
+  // apart, 2 mm in from each end. The two castellated rows do not move.
+  const mm = p / 2.54;
+  const pcb = board({
+    width: 21 * mm,
+    height: h,
+    finish: fin,
+    holes: false,
+    mark: { x: 5.4 * p, y: 15.6 * p, size: 0.7 * p },
   });
+  s += el('g', { transform: `translate(${r2((w - 21 * mm) / 2)} 0)` }, pcb);
+  for (const x of [cx - 5.7 * mm, cx + 5.7 * mm]) for (const y of [2 * mm, h - 2 * mm]) s += hole(T, x, y, 1.05 * mm);
   left.forEach((_, k) => {
     const y = top + k * p;
     s += trace(T, fin, [
@@ -2330,8 +2333,8 @@ export function picoBoardTemplate(props) {
   s += via(T, 3.0 * p, 14.6 * p) + via(T, 6.0 * p, 14.6 * p) + via(T, 5.9 * p, 7.2 * p);
   s += microUsb(T, cx, T['board-inset'], 2.6 * p, 1.5 * p, 'up');
   s += indicator({
-    x: 2.3 * p,
-    y: 0.6 * p,
+    x: 2.55 * p,
+    y: 1.72 * p,
     size: 0.6 * p,
     color: 'green',
     on: ind.user,
@@ -2354,43 +2357,40 @@ export function picoBoardTemplate(props) {
     });
   // The three debug pads at the bottom.
   const dbg = header({
-    x: leftX + 2 * p,
+    // Optional electrically active debug pads share the main header grid.
+    x: props.debugPins === false ? cx - p : leftX + 2 * p,
     y: top + 19 * p,
     labels: ['SWCLK', 'GND', 'SWDIO'],
     kind: 'pad',
     silk: f.silk,
     size: PIN_LABEL,
   });
-  s += text(cx, h - 1.45 * p, 'DEBUG', PIN_LABEL, f.silk);
-  const lh = header({
-    x: leftX,
-    y: top,
-    axis: 'y',
-    labels: left.map(silkName),
-    kind: 'pad',
-    side: 'right',
-    silk: f.silk,
-    size: PIN_LABEL,
-    names: left,
-  });
-  const rh = header({
-    x: rightX,
-    y: top,
-    axis: 'y',
-    labels: right.map(silkName),
-    kind: 'pad',
-    side: 'left',
-    silk: f.silk,
-    size: PIN_LABEL,
-    names: right,
-  });
-  s += lh.svg + rh.svg + dbg.svg.replace(/<text[^>]*>[^<]*<\/text>/g, '');
+  s += text(cx, h - 1.55 * p, 'DEBUG', PIN_LABEL, f.silk);
+  // Move the four corner labels into the margins clear of the mounting holes.
+  function picoRow(names, x, side) {
+    return names.map((name, index) => {
+      const y = top + index * p;
+      const corner = index === 0 || index === 19;
+      s += pin({ x, y, kind: 'pad', label: corner ? undefined : silkName(name), side, silk: f.silk, size: PIN_LABEL });
+      if (corner) {
+        const before = side === 'left';
+        s += text(x + (before ? -4 : 4), index ? h - 0.6 : 3.05, silkName(name), PIN_LABEL, f.silk, {
+          'text-anchor': before ? 'end' : 'start',
+        });
+      }
+      return { name, x, y };
+    });
+  }
+  const lh = picoRow(left, leftX, 'right');
+  const rh = picoRow(right, rightX, 'left');
+  const pads = dbg.svg.replace(/<text[^>]*>[^<]*<\/text>/g, '');
+  s += props.debugPins === false ? pads.replaceAll('data-part="pin"', 'data-part="debug-pad"') : pads;
   return art(
     w,
     h,
     props.description || props.label || 'Raspberry Pi Pico',
     s,
-    lh.pins.concat(rh.pins, props.debugPins === false ? [] : dbg.pins),
+    lh.concat(rh, props.debugPins === false ? [] : dbg.pins),
   );
 }
 

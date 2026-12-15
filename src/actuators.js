@@ -548,7 +548,7 @@ function flatted(cx, cy, r, d, axis) {
 
 /**
  * A brushed DC motor. `variant: 'hobby-130'` (the default) is the 130-size
- * can seen end on, 20.4 mm across with its flats 15.1 mm apart, the
+ * can seen end on, 20.1 mm across with its flats 15.1 mm apart, the
  * bearing boss, two M2 holes and the two-blade fan on its shaft, 32 mm
  * across (rotor, data-angle);
  * `'tt-gear'` is the yellow TT gear motor lying flat, the 130 can behind
@@ -586,7 +586,7 @@ export function dcMotor(props) {
     );
   if (!tt) {
     // The can end on, and the two-blade fan on its shaft, 32 mm across.
-    const R = 10.2 * mm;
+    const R = 10.05 * mm;
     const fan = 16 * mm;
     w = 13 * p;
     cx = w / 2;
@@ -652,17 +652,18 @@ export function dcMotor(props) {
       cy,
     );
   } else {
-    // Left to right: the can's end tabs, the can (25 x 15.1 mm, flats up), the gearbox (37 x 22.5 mm).
-    const gh = 22.5 * mm;
+    // Left to right: the can's end tabs, the can (25 x 15.1 mm, flats up), the gearbox (41.6 x 22 mm).
+    const gh = 22 * mm;
     const ch = 15.1 * mm;
     const cap = 2.4 * mm;
-    const canX = 1.6 * p;
+    const canX = 1.5 * mm;
     const canL = 25 * mm;
     const gx = canX + cap + canL;
-    const gl = 37 * mm;
-    w = Math.ceil((gx + gl + 0.5 * p) / p) * p;
-    cy = 0.5 * p + gh / 2;
-    h = 0.5 * p + gh + 2.7 * p;
+    const gl = 41.6 * mm;
+    // Overall 70 mm including the projecting tabs. Retain the lead anchors.
+    w = Math.ceil((gx + gl + 0.5 * mm) / p) * p;
+    cy = 0.5 * p + 11.25 * mm;
+    h = cy + 11.25 * mm + 2.7 * p;
     cx = gx + gl - 11.3 * mm;
     leads = twoLeads(
       T,

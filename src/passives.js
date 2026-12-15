@@ -1055,7 +1055,7 @@ export function batteryHolder(props) {
     const [width, length] = legacy
       ? [oldWidth, oldHeight]
       : aa
-        ? { 2: [32.9, 59.5], 4: [63, 58], 6: [93, 58] }[spec.cells]
+        ? { 2: [32.9, 59.5], 4: [63, 58], 6: [93, 57] }[spec.cells]
         : [41, 76.12];
     w = width * mm;
     const trayH = length * mm;
@@ -1082,7 +1082,8 @@ export function batteryHolder(props) {
       // Series: the cells alternate, so the first cell's + and the last cell's - meet the leads at the top.
       const up = i % 2 === 0;
       // The well each cell lies in, then its spring at the - end and its plate at the + end.
-      s += rect(x - 0.2 * mm, trayTop + wall, cellW + 0.4 * mm, trayH - 2 * wall, '#000000', {
+      const clearance = Math.min(0.4 * mm, pitch - cellW);
+      s += rect(x - clearance / 2, trayTop + wall, cellW + clearance, trayH - 2 * wall, '#000000', {
         rx: 1,
         'fill-opacity': 0.3,
       });
@@ -1137,7 +1138,7 @@ function dippedCapacitor({ kind, marking }) {
   const code = String(marking ?? (bead ? '106' : '104J')).slice(0, 6);
   let s = wire(c - lead, 2 * p, c - lead, h) + wire(c + lead, 2 * p, c + lead, h);
   if (bead) {
-    const d = `M${c} 1 C1 1 0 15 3 24 Q4 29 5 31 Q7 33 ${c} 29 Q17 33 18 31 Q22 24 21 13 Q21 1 ${c} 1Z`;
+    const d = `M${c} 1 C2 1 1 15 3 24 Q4 29 5 31 Q7 33 ${c} 29 Q17 33 18 31 Q21 24 21 13 Q21 1 ${c} 1Z`;
     s += tag('body', path(d, T['plastic-amber'], edge(T, T['band-brown'], 0.85)));
     s += path('M5 12Q6 5 11 4', 'none', {
       stroke: '#fff',

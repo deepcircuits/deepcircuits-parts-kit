@@ -2,6 +2,13 @@
 
 Every change that a user of the package would notice is recorded here, newest first.
 
+## 0.3.0-rc.1 — local release candidate
+
+- Audited all 183 default drawings. The [hardware notes](docs/hardware.md) distinguish manufacturer dimensions, example modules and kit conventions.
+- Corrected the 9 V snap spacing, six-AA tray, Pico mounting holes, ESP32 DevKitC V4 PCB, MQ and time-of-flight sensors, touch module, multi-channel relay boards, full breadboard, motors, switches, keypad, trimmer, diodes, tantalum bead and fuse.
+- Clarified the voltage divider terminals. Its VCC connection is a measurement input. The unused + header contact no longer reports positive polarity.
+- For existing placements, `touchSensor` and `multiRelayModule` accept `frame: 'legacy'`. The previous full-size `snapBattery` uses `frame: 'v02'`. See [saved frames](docs/api.md).
+
 ## 0.3.0-rc.0 — local release candidate
 
 - Resized AA and 18650 trays, the pocket meter, HX711, classic Nano and 30-pin ESP32, the single MAX7219 module, LED bar graph, seven-segment packages and narrow DIP bodies. The default four-AA tray measures 63 × 58 mm plus 3.81 mm of exposed leads.

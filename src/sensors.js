@@ -33,6 +33,7 @@ import {
   soic,
   soicAcross,
   sot23,
+  timeOfFlightPackage,
   to92Package,
   wire,
 } from './pieces.js';
@@ -960,7 +961,7 @@ export function smallSensorBoardTemplate(props) {
         'stroke-opacity': 0.85,
       }) + circle(cx, r2(pcy), pr - 0.8 * mm, T.pad, { 'fill-opacity': 0.35 }),
     );
-    s += sot23(T, X(4.4), by + 9.6 * mm, 5);
+    s += sot23(T, X(4.4), by + 9.6 * mm, 6);
     s +=
       silkFrame(T, f, cx - 5.6 * mm, by + 10.6 * mm, 0.6 * p, 0.6 * p) +
       indicator({
@@ -1579,7 +1580,7 @@ export function pirModule(props) {
  * print above the pads (labels); the comparator and trimmer sit on the
  * back of the real board. `indicators` draws the PWR and DO lamps on this
  * side between the holes (`power-led`, `out-led`), for an editor that
- * lights them. The box is 8 pitches wide, the board 13 pitches long.
+ * lights them. The box is 8 pitches wide, with clearance above the can.
  */
 export function gasModuleTemplate(props) {
   props = props || {};
@@ -1598,7 +1599,18 @@ export function gasModuleTemplate(props) {
   const cy = 4.2 * p;
   const rr = 9 * mm;
   const rm = 8 * mm;
-  s += board({ width: w, height: bh, finish: fin, holes: false, mark: { x: w - 1.3 * p, y: 9.6 * p, size: 0.7 * p } });
+  s += el(
+    'g',
+    { transform: `translate(${r2(cx - 10 * mm)} 0)` },
+    board({
+      y: bh - 32 * mm,
+      width: 20 * mm,
+      height: 32 * mm,
+      finish: fin,
+      holes: false,
+      mark: { x: w - 1.3 * p, y: 9.6 * p, size: 0.7 * p },
+    }),
+  );
   [
     [0.75 * p, 8.7 * p],
     [w - 0.75 * p, 8.7 * p],
@@ -1964,15 +1976,54 @@ export function hallSensor(props) {
     finish: finishOf(props),
   });
 }
-/** The TTP223 touch module: the touch pad and its LED on a three-pin board, SIG, VCC, GND. */
-export function touchSensor(props) {
-  return smallSensorBoardTemplate({
-    element: 'touch',
-    pins: ['SIG', 'VCC', 'GND'],
-    labels: ['SIG', 'VCC', 'GND'],
-    indicators: { out: !!(props && props.indicators && props.indicators.out === true) },
-    finish: finishOf(props, 'red'),
+/** Red TTP223B module, component side up. Its touch electrode is on the reverse. */
+export function touchSensor(props = {}) {
+  if (props.frame === 'legacy')
+    return smallSensorBoardTemplate({
+      element: 'touch',
+      pins: ['SIG', 'VCC', 'GND'],
+      labels: ['SIG', 'VCC', 'GND'],
+      indicators: { out: !!(props && props.indicators && props.indicators.out === true) },
+      finish: finishOf(props, 'red'),
+    });
+  const T = tokens();
+  const mm = T.pitch / 2.54;
+  const w = 11 * mm;
+  const h = 14.7 * mm;
+  const fin = finishOf(props, 'red');
+  const f = finish(T, fin);
+  const x = w / 2 - T.pitch;
+  const edgePins = edgeHeader(T, { names: ['GND', 'SIG', 'VCC'], at: h, from: x });
+  const labels = header({
+    x,
+    y: edgePins.pads[0].y,
+    labels: ['GND', 'I/O', 'VCC'],
+    kind: 'print',
+    side: 'above',
+    silk: f.silk,
   });
+  let s = board({ width: w, height: h, finish: fin, holes: false });
+  s += sot23(T, 4.85 * mm, 1.2 * mm, 6);
+  s += framed(T, f, 'resistor', 1.1 * mm, 1.3 * mm, true);
+  s += framed(T, f, 'capacitor', 8.3 * mm, 1.3 * mm, true);
+  for (const [i, label] of ['A', 'B'].entries()) {
+    const at = (2 + 3.3 * i) * mm;
+    s += text(at, 5.9 * mm, label, PIN_LABEL, f.silk);
+    for (const side of [-1, 1]) s += rect(at + side * 2.1 - 1.6, 6.35 * mm, 3.2, 4.2, T.pad, { rx: 0.4 });
+  }
+  s += indicator({
+    x: 8 * mm,
+    y: 5.6 * mm,
+    size: 0.7 * T.pitch,
+    color: 'red',
+    on: !!props.indicators?.out,
+    hook: 'out-led',
+    finish: fin,
+  });
+  s += edgePins.svg + labels.svg;
+  // Keep the API's pin indexes in the same order as saved wires.
+  const [gnd, signal, vcc] = edgePins.pins;
+  return art(w, h + 6 * mm, 'Touch sensor', s, [signal, vcc, gnd]);
 }
 /** The KY-010 photo interrupter: the slotted opto-interrupter on the three-pin board, S, +, - from the left. */
 export function photoInterrupter(props) {
@@ -2236,7 +2287,17 @@ export function voltageSensorModule(props) {
     -1,
   );
   s += hdr.svg;
-  return art(w, h, 'Voltage sensor module', s, [...terminal.pins, ...hdr.pins]);
+  // VCC is the input being measured. The + on this particular header
+  // is silkscreen only. Its negative terminal shares the divider return.
+  const [input, ground] = terminal.pins;
+  const [output, spare, common] = hdr.pins;
+  return art(w, h, 'Voltage sensor module', s, [
+    { ...input, signal: 'passive', role: 'measurement input' },
+    ground,
+    { ...output, role: 'divider output' },
+    { ...spare, role: 'not connected' },
+    { ...common, signal: 'ground' },
+  ]);
 }
 
 /** The ACS712 grades the module is sold in, by range, as the chip prints them. */
@@ -2346,17 +2407,49 @@ export function bme280Module(props) {
   });
 }
 
-/** The GY-530 time-of-flight breakout: the 25 x 15 mm board, the pins VCC GND SCL SDA GPIO1 XSHUT, and the VL53L0X's optical package. */
+/** Six-pin GY-530. Preserve the header and frame across saved placements.
+ * The 25 x 10.7 mm board sits flush with the bottom of the 15 mm frame. */
 export function vl53l0xModule(props) {
-  return moduleTemplate({
-    label: 'VL53L0X',
-    pins: ['VCC', 'GND', 'SCL', 'SDA', 'GPIO1', 'XSHUT'],
-    part: 'chip',
-    ic: 'tof',
-    width: 25,
-    height: 15,
-    finish: finishOf(props, 'purple'),
+  const T = tokens();
+  const mm = T.pitch / 2.54;
+  const w = 25 * mm;
+  const h = 15 * mm;
+  const y = h - 10.7 * mm;
+  const fin = finishOf(props, 'purple');
+  const f = finish(T, fin);
+  const cx = w / 2;
+  const cy = y + 2.4 * mm;
+  const hdr = header({
+    x: r2(cx - 2.5 * T.pitch),
+    y: h - 0.6 * T.pitch,
+    labels: ['VCC', 'GND', 'SCL', 'SDA', 'GPIO1', 'XSHUT'],
+    side: 'above',
+    silk: f.silk,
+    rotate: true,
   });
+  let s = board({
+    width: w,
+    height: h - y,
+    y,
+    finish: fin,
+    title: 'VL53L0X',
+    titleX: 6.3 * mm,
+    titleY: cy + 1.45,
+    titleSize: PIN_LABEL,
+    mark: { x: w - 3.4 * mm, y: cy + 1.1 * mm, size: 2 * mm },
+  });
+  for (const [i, pad] of hdr.pins.entries()) {
+    const dx = (2.5 - i) * 1.6;
+    s += trace(T, fin, [
+      [pad.x, pad.y - 17],
+      [pad.x + dx, cy + 5],
+      [cx + dx, cy],
+    ]);
+  }
+  s += tag('chip', timeOfFlightPackage(T, cx, cy));
+  s += smd(T, 'capacitor', 16 * mm, cy - 2.4, true);
+  s += smd(T, 'resistor', 19 * mm, cy - 2.4, true);
+  return art(w, h, 'VL53L0X module', s + hdr.svg, hdr.pins);
 }
 
 /** The MAX30102 pulse-oximeter breakout: the 20 x 15 mm board, the pins VCC GND SCL SDA INT, and the sensor's windowed package. */

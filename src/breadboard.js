@@ -51,9 +51,10 @@ export function breadboard(props) {
   const colX = function (k) {
     return 2 * p + (k - 1) * p;
   };
-  // The body fills the box, except on the mini: its real body, 46 x 34.5 mm, is smaller than the box, so it is drawn at that size centred on the holes, and the box and hole grid keep their places.
+  // Center the 163 mm full board and the 46 x 34.5 mm mini on their
+  // existing hole grids. Saved wire endpoints include the outside clearance.
   const mm = p / 2.54;
-  const bw = rails ? w - 2 * T['board-inset'] : 46 * mm;
+  const bw = cols === 63 ? 163 * mm - 2 * T['board-inset'] : rails ? w - 2 * T['board-inset'] : 46 * mm;
   const bh = rails ? h - 2 * T['board-inset'] : 34.5 * mm;
   const bx = (w - bw) / 2;
   const by = (h - bh) / 2;
@@ -99,7 +100,7 @@ export function breadboard(props) {
     'fill-opacity': T['opacity-light'],
   });
   s += strip(0) + strip(5);
-  const letterX = rails ? 0.9 * p : bx + 1.2 * mm;
+  const letterX = rails ? (bx + colX(1)) / 2 : bx + 1.2 * mm;
   let labels = '';
   for (let i = 0; i < 10; i++) {
     const y = rowY[letters[i]] + 1.9;

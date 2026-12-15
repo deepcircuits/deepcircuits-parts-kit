@@ -165,7 +165,7 @@ export type MeterStatus = 'idle' | 'ok' | 'near' | 'over';
 export interface NeopixelMeterProps { fps?: number; pixels?: number; amps?: number; watts?: number; peakAmps?: number; limitAmps?: number; status?: MeterStatus }
 export interface RelayModuleProps { /** The photographed board is red. */ finish?: Finish; label?: string | false; indicators?: { power?: boolean; status?: boolean } }
 /** The 2-, 4- or 8-channel relay module (4 by default): pins GND, IN1 … INn, VCC, JD-VCC, then each channel's NO, COM and NC. `jumper` (fitted by default) draws the cap joining VCC to JD-VCC; `indicators.power` lights the power LED and `status` the channel LEDs, from channel 1. */
-export interface MultiRelayModuleProps { channels?: 2 | 4 | 8; jumper?: boolean; finish?: Finish; indicators?: { power?: boolean }; status?: readonly boolean[] }
+export interface MultiRelayModuleProps { frame?: 'standard' | 'legacy'; channels?: 2 | 4 | 8; jumper?: boolean; finish?: Finish; indicators?: { power?: boolean }; status?: readonly boolean[] }
 export interface LogicAnalyzerProps { channels?: readonly string[]; lit?: readonly (boolean | 0 | 1)[]; samples?: number; state?: 'idle' | 'armed' | 'recording' | 'paused' | 'full' | 'error'; activity?: number; /** Accepted and ignored: the label prints the analyzer's own name and channel table. */ label?: string }
 /** The pocket multimeter: jacks mA, COM and V along its foot, with both test leads' plugs in them: black in COM, red in `redJack`. `mode` turns its switch to voltage (the default) or current; `reading` is what its LCD shows (dashes when left out) and `unit` the unit beside it (the mode's own, V or mA, when left out). */
 export interface MultimeterProps { /** Retain the drawing frame of a saved v0.2 layout. */ frame?: 'standard' | 'legacy'; mode?: 'voltage' | 'current'; /** The jack the red lead's plug sits in, V by default; the black is always in COM. */ redJack?: 'V' | 'mA'; reading?: string; unit?: '' | 'mV' | 'V' | 'mA' }
@@ -636,7 +636,7 @@ export interface PartsKit {
   /** The linear hall sensor: the 49E on its comparator board (VCC, GND, DO, AO). */
   linearHallSensor(state?: CatalogSensorState): Artwork;
   /** The TTP223 touch module (SIG, VCC, GND); its LED lights while it is touched. */
-  touchSensor(state?: SignalLedSensorState): Artwork;
+  touchSensor(state?: SignalLedSensorState & { frame?: 'standard' | 'legacy' }): Artwork;
   /** The SW-420 vibration sensor on its comparator board (VCC, GND, DO). */
   vibrationSensor(state?: CatalogSensorState): Artwork;
   /** A glass reed switch lying flat (1, 2), its reeds touching while `closed`. */
@@ -656,7 +656,7 @@ export interface PartsKit {
   zenerDiode(): Artwork;
   inductor(): Artwork;
   cartridgeFuse(props?: { blown?: boolean }): Artwork;
-  snapBattery(props?: { voltage?: number; frame?: 'standard' | 'compact' | 'legacy' }): Artwork;
+  snapBattery(props?: { voltage?: number; frame?: 'standard' | 'compact' | 'legacy' | 'v02' }): Artwork;
   photoresistor(): Artwork;
   thermistor(): Artwork;
   groundSymbol(): Artwork;

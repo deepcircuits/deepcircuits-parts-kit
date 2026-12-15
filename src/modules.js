@@ -25,7 +25,19 @@ import {
   trace,
   via,
 } from './core.js';
-import { dipOnBoard, edgeHeader, framed, padRow, qfp, silkFrame, smd, soicAcross, sot23, usbPort } from './pieces.js';
+import {
+  timeOfFlightPackage,
+  dipOnBoard,
+  edgeHeader,
+  framed,
+  padRow,
+  qfp,
+  silkFrame,
+  smd,
+  soicAcross,
+  sot23,
+  usbPort,
+} from './pieces.js';
 import { meterPlug } from './leads.js';
 
 /**
@@ -130,20 +142,7 @@ export function moduleTemplate(props) {
     const ic = props.ic || 'soic';
     let chipS = '';
     if (ic === 'tof') {
-      // VL53L0X, 4.4 × 2.4 mm. Two optical apertures in a moulded housing.
-      const x = cx - 2.2 * mm,
-        y = mid - 1.2 * mm;
-      chipS += rect(x, y, 4.4 * mm, 2.4 * mm, T.chip, { rx: 1.1, ...edge(T, T['chip-edge'], 0.7) });
-      chipS += bevel(T, x, y, 4.4 * mm, 2.4 * mm, 0.75, 1.1);
-      for (const [offset, radius] of [
-        [-1.15, 0.72],
-        [1.2, 0.49],
-      ]) {
-        const lensX = cx + offset * mm;
-        chipS += circle(lensX, mid, radius * mm, T.glass, edge(T, T['metal-edge'], 0.5));
-        chipS += circle(lensX, mid, radius * mm - 0.35, sheen('lens'), { 'fill-opacity': 0.9 });
-      }
-      chipS += line(cx + 0.45, y + 1.3, cx + 0.45, y + 2.4 * mm - 1.3, T['chip-edge'], 0.65);
+      chipS += timeOfFlightPackage(T, cx, mid);
     } else if (ic === 'optical') {
       // MAX30102: 5.6 x 3.3 mm, emitter and receiver separated under the cover glass.
       const x = cx - 2.8 * mm;
@@ -1341,14 +1340,14 @@ function terminalScrew(T, x, y) {
 }
 
 /**
- * The 2-, 4- and 8-channel relay modules (`channels`): one SRD-05VDC-SL-C relay a channel, side by side seven
- * pitches apart, each with its blue screw terminal (NO, COM, NC) along the top edge and its driver below it: the
+ * The 2-, 4- and 8-channel relay modules (`channels`): one SRD-05VDC-SL-C relay a channel, side by side
+ * on the board, each with its blue screw terminal (NO, COM, NC) along the top edge and its driver below it: the
  * PC817 optocoupler, the transistor, the resistors and the channel's status LED, printed with its input's name. The
  * input header runs along the bottom edge from the left (GND, IN1 … INn, VCC) with the power LED beside it; the
  * three-pin block at the bottom right (GND, VCC, JD-VCC) carries the jumper that joins VCC to JD-VCC (`jumper`,
  * fitted by default). Its GND and VCC pads are the header's own nets, so only JD-VCC is a pin. Pins: GND, IN1 … INn,
  * VCC, JD-VCC, then each channel's NO, COM and NC. `indicators.power` lights the power LED; `status` lights the
- * channel LEDs, from channel 1. The box is 7 × channels + 2 by 21 pitches.
+ * channel LEDs, from channel 1. The legacy frame retains version 0.2 contacts.
  */
 export function multiRelayModule(props) {
   props = props || {};
@@ -1358,8 +1357,16 @@ export function multiRelayModule(props) {
   const n = [2, 4, 8].includes(Number(props.channels)) ? Number(props.channels) : 4;
   const fin = props.finish || 'blue';
   const f = finish(T, fin);
-  const w = (7 * n + 2) * p;
-  const h = 21 * p;
+  const legacy = props.frame === 'legacy';
+  const [width, height] = { 2: [41, 50], 4: [75, 55], 8: [138, 56] }[n];
+  const w = legacy ? (7 * n + 2) * p : width * mm;
+  const h = legacy ? 21 * p : height * mm;
+  // The terminals and the two headers share the same grid. The eight
+  // independently mounted terminal blocks alternate 6 and 7 pitches.
+  const compact = !legacy && n === 2;
+  const row = legacy ? 19.8 : compact ? 18.8 : 20.8;
+  const span = legacy ? 7 * n + 2 : Math.round(w / p);
+  const origin = (w - span * p) / 2;
   const ind = { power: false, ...props.indicators };
   const status = props.status || [];
   let s = '';
@@ -1367,17 +1374,25 @@ export function multiRelayModule(props) {
   const contacts = [];
   for (let i = 0; i < n; i++) {
     const k = i + 1;
-    const cx = (4.5 + 7 * i) * p;
+    const step = !legacy && n === 8 ? 6.5 : 7;
+    const cx = w / 2 + (i - (n - 1) / 2) * step * p;
+    const terminalX = origin + (Math.round((cx - origin) / p - 0.5) + 0.5) * p;
     // The screw terminal: a blue block with NO, COM and NC two pitches apart, their names below it.
     const ty = 1.2 * p;
     const th = 3.2 * p;
     s += tag(
       'terminal',
-      rect(cx - 3 * p, ty, 6 * p, th, T['plastic-blue'], Object.assign({ rx: 1 }, edge(T, T['plastic-blue-edge']))) +
-        bevel(T, cx - 3 * p, ty, 6 * p, th, 1.6, 1),
+      rect(
+        terminalX - 3 * p,
+        ty,
+        6 * p,
+        th,
+        T['plastic-blue'],
+        Object.assign({ rx: 1 }, edge(T, T['plastic-blue-edge'])),
+      ) + bevel(T, terminalX - 3 * p, ty, 6 * p, th, 1.6, 1),
     );
     ['NO', 'COM', 'NC'].forEach((name, j) => {
-      const x = cx + (j - 1) * 2 * p;
+      const x = terminalX + (j - 1) * 2 * p;
       s += terminalScrew(T, x, 2.8 * p) + text(x, 5.3 * p, name, PIN_LABEL, f.silk);
       contacts.push({ name: `${name}${k}`, x, y: 2.8 * p });
     });
@@ -1419,8 +1434,8 @@ export function multiRelayModule(props) {
   // The input header and the power LED beside it.
   const inputs = ['GND', ...Array.from({ length: n }, (_, i) => `IN${i + 1}`), 'VCC'];
   const hdr = header({
-    x: 1.5 * p,
-    y: 19.8 * p,
+    x: origin + 1.5 * p,
+    y: row * p,
     axis: 'x',
     labels: inputs,
     kind: 'pad',
@@ -1430,10 +1445,10 @@ export function multiRelayModule(props) {
   });
   const lx = (n + 3.8) * p;
   s +=
-    silkFrame(T, f, lx, 19.45 * p, 0.7 * p, 0.7 * p) +
+    silkFrame(T, f, lx, (row - 0.35) * p, 0.7 * p, 0.7 * p) +
     indicator({
       x: lx,
-      y: 19.45 * p,
+      y: (row - 0.35) * p,
       size: 0.7 * p,
       color: 'red',
       on: !!ind.power,
@@ -1441,12 +1456,12 @@ export function multiRelayModule(props) {
       state: 'power-led',
       finish: fin,
     }) +
-    text(lx + 0.9 * p, 20.05 * p, 'PWR', PIN_LABEL, f.silk, { 'text-anchor': 'start' });
+    text(lx + 0.9 * p, (row + 0.25) * p, 'PWR', PIN_LABEL, f.silk, { 'text-anchor': 'start' });
   // The JD-VCC block, its names standing on end, and the jumper cap over VCC and JD-VCC.
-  const jx = w - 3.5 * p;
+  const jx = origin + (span - (!legacy && n === 4 ? 4.5 : 3.5)) * p;
   const block = header({
     x: jx,
-    y: 19.8 * p,
+    y: row * p,
     axis: 'x',
     labels: ['GND', 'VCC', 'JD-VCC'],
     kind: 'pad',
@@ -1455,19 +1470,19 @@ export function multiRelayModule(props) {
     silk: f.silk,
     size: PIN_LABEL,
   });
-  s += text((n + 6 + 7 * n - 1.6) * 0.5 * p, 20.15 * p, `${n}-CH RELAY`, PIN_LABEL, f.silk, { 'font-weight': 600 });
+  s += text((lx + 2.2 * p + jx) / 2, (row + 0.35) * p, `${n}-CH RELAY`, PIN_LABEL, f.silk, { 'font-weight': 600 });
   s += hdr.svg + block.svg;
   if (props.jumper !== false)
     s += tag(
       'jumper',
       rect(
         jx + 0.55 * p,
-        19.45 * p,
+        (row - 0.35) * p,
         1.9 * p,
         0.75 * p,
         T['plastic-black'],
         Object.assign({ rx: 0.3 }, edge(T, T['plastic-black-edge'], T['stroke-fine'])),
-      ) + rect(jx + 0.7 * p, 19.55 * p, 1.6 * p, 0.25 * p, '#ffffff', { rx: 0.2, 'fill-opacity': 0.18 }),
+      ) + rect(jx + 0.7 * p, (row - 0.25) * p, 1.6 * p, 0.25 * p, '#ffffff', { rx: 0.2, 'fill-opacity': 0.18 }),
     );
   const jd = block.pins[2];
   return art(w, h, `${n}-channel relay module with optocoupled inputs`, s, [

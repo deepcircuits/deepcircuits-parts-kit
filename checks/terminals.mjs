@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   CATALOG,
+  voltageSensorModule,
   PITCH,
   drawPart,
   rotateArtwork,
@@ -56,6 +57,12 @@ for (const ic of [lm358Dip(), lm393Dip()]) {
   );
   assert.equal(ic.pins[6].name, '2OUT');
 }
+const divider = voltageSensorModule().pins;
+assert.deepEqual(divider.map(pin => pin.name), ['VCC', 'GND', 'S', '+', '-']);
+assert.equal(divider[0].signal, 'passive');
+assert.equal(divider[3].role, 'not connected');
+assert.equal(divider[3].polarity, undefined);
+assert.equal(divider[4].signal, 'ground');
 const shift = shiftRegister595();
 const enable = shift.pins[12];
 assert(enable.activeLow && enable.aliases.includes('Output enable'));

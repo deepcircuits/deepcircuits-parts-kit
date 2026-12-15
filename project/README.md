@@ -82,18 +82,20 @@ The kit's answer to "why does this look different": the circuit is visible in th
 
 ## Measured from the real part
 
+The [hardware audit](../docs/hardware.md) lists the reference, measured artwork and remaining approximations for each part.
+
 One pitch is 2.54 mm, so a millimetre is 3.78 px (`pitch / 2.54`). Use the physical body or board outline to measure a part. The SVG frame can also include leads, connectors and clearance. Symbols and virtual displays have no physical size.
 
 | Part | Real size | Drawn |
 | --- | --- | --- |
-| Battery trays | 2 × AA 32.9 × 59.5 mm, 4 × AA 63 × 58 mm, 2 × 18650 41 × 76.12 mm | Add 3.81 mm of exposed leads. The 93 × 58 mm six-AA tray is an estimate for six cells side by side. NiMH uses the same shells. |
+| Battery trays | 2 × AA 32.9 × 59.5 mm, 4 × AA 63 × 58 mm, 2 × 18650 41 × 76.12 mm | Add 3.81 mm of exposed leads. The six-AA tray measures 93 × 57 mm (DFRobot FIT0141). NiMH uses the same shells. |
 | Pocket multimeter | [Compact case reference](https://www.hioki.com/e/products/design/3dview/3244.html) | Generic 55 × 109 mm case with three jacks at 15.24 mm centers. |
 | Narrow DIP | 7.62 mm between rows | 6.35 mm body width. Lengths are 9.81 mm for 8 pins, 18.29 mm for 14 pins and 19.3 mm for 16 pins. |
 | Surface-mount IC | SOIC lead pitch 1.27 mm and TSSOP lead pitch 0.65 mm | The [NLSF595](https://www.onsemi.com/download/data-sheet/pdf/nlsf595-d.pdf#page=14) body measures 4.4 × 5 mm. Carrier pads retain the breadboard pitch. |
 | Classic Nano | 18 × 45 mm PCB | 18.29 × 45 mm board plus USB overhang. |
 | 5 mm LED | 5 mm dome, 8.6 mm to the flange, 5.8 mm flange with its flat on the cathode side, legs 2.54 mm apart | The flange extends 0.4 mm past the dome on the anode side and sits flush on the flat. The legs are one pitch apart. Standalone images reserve three dome radii for the bloom. |
 | MAX30102 | [Analog Devices](https://www.analog.com/en/products/MAX30102.html) specifies a 5.6 × 3.3 mm package | The pulse oximeter uses this footprint on the 20 × 15 mm breakout. The receiver and emitters are visible under the glass. |
-| VL53L0X | [STMicroelectronics data sheet](https://www.st.com/resource/en/datasheet/vl53l0x.pdf) gives a 4.4 × 2.4 mm footprint | The 25 × 15 mm breakout carries a two-aperture optical package. |
+| VL53L0X | [STMicroelectronics data sheet](https://www.st.com/resource/en/datasheet/vl53l0x.pdf) gives a 4.4 × 2.4 mm footprint | The 25 × 10.7 mm breakout carries a two-aperture optical package. |
 | Miniature light bulb | 10 mm globe on a threaded base about 7 mm across and 3.6 mm long, the kind a flashlight takes | LightBulb: the globe at size with room for its halo inside the box, the base a little wider than the neck, the leads brought out one pitch either side of the middle so they sit two pitches apart |
 | Quarter-watt resistor | 6.3 × 2.4 mm body, legs bent to 0.4 inch on a breadboard | Resistor draws a 6.3 mm body, 2.1 mm across the middle and 2.5 mm across the rounded end caps. The heat wash follows this outline. Legs default to four pitches. |
 | 12 mm tactile button | 12 × 12 mm body, 7 mm cap, legs on a 5 × 12.5 mm grid | Pushbutton: 12 mm body, 7 mm cap, legs snapped to 2 × 5 pitches |
@@ -132,7 +134,7 @@ One pitch is 2.54 mm, so a millimetre is 3.78 px (`pitch / 2.54`). Use the physi
 | ESP32 DevKitC V4 | 27.9 × 54.6 mm with the antenna, 19-pin rows 25.4 mm apart running nearly end to end, the WROOM module over the first seven rows with its antenna past the board's end, EN and BOOT either side of the micro USB, no user LED | EspDevKit with `layout: 'devkitc'`: 11 × 21.5 pitches, rows ten pitches apart, as photographed |
 | Raspberry Pi Pico | 21 × 51 mm, two 20-pin rows 17.78 mm apart with castellated edges, the RP2040 and 2 MB flash between them, micro USB at one end, BOOTSEL beside it, SWD pads at the other end, four holes | PicoBoard: 8.6 × 20 pitches, rows seven pitches apart (0.7 inch, the real pitch), the SWCLK/GND/SWDIO pads on the grid, holes where the photograph has them |
 | Nucleo-32 | 18.5 × 50.8 mm, two 15-pin rows 15.24 mm apart, the ST-LINK across the top with its micro USB, the LQFP-32 controller below, LD3 and the power LED, two VCP solder pads | Nucleo32Board: 18.5 mm by 20 pitches, the rows six pitches apart and centred, the VCP pads two and four pitches in, `user-led` and `power-led` hooks |
-| Breadboard | 0.1 inch pitch, rows e and f 0.3 inch apart, rails in fives. The 170-point mini measures 46 × 34.5 mm. | Each recessed opening is centred on its pin. The mini keeps its true body size. |
+| Breadboard | 0.1 inch pitch, rows e and f 0.3 inch apart, rails in fives. The 170-point mini measures 46 × 34.5 mm. | Each recessed opening is centred on its pin. The full body is 163 mm across. The mini and full boards retain clearance outside the body. |
 | USB logic analyzer | 54.7 × 27.4 mm case, mini-USB at one end, a right-angle 2 × 5 header out of the other: CH0, CH2, CH4, CH6, GND in one row and CH1, CH3, CH5, CH7, GND in the other | LogicAnalyzer: true size, the header folded flat as the label maps it, its sockets the pins |
 
 ## Measured against the published standard

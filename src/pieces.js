@@ -290,19 +290,19 @@ export function framed(T, f, kind, x, y, horizontal) {
   const h = horizontal ? 0.55 * p : 0.9 * p;
   return silkFrame(T, f, x, y, w, h) + smd(T, kind, x, y, horizontal);
 }
-/** A SOT-23 transistor or regulator seen from above: the black body with three (or five) leads. */
+/** A SOT-23 transistor or regulator seen from above: the black body with three, five or six leads. */
 export function sot23(T, x, y, leads, label) {
   const w = 1.3 * 3.78;
   const h = 2.9 * 3.78;
   let s = '';
-  const n = leads === 5 ? 3 : 2;
+  const n = leads >= 5 ? 3 : 2;
   for (let i = 0; i < n; i++) {
     const ly = y + h / 2 + (i - (n - 1) / 2) * 0.95 * 3.78 - 1.0;
     s += rect(x - 1.8, ly, 1.8, 2.0, T.lead, { rx: 0.2 });
   }
-  const m = leads === 5 ? 2 : 1;
+  const m = leads - n;
   for (let j = 0; j < m; j++) {
-    const ry = y + h / 2 + (j - (m - 1) / 2) * 1.9 * 3.78 - 1.0;
+    const ry = y + h / 2 + (j - (m - 1) / 2) * (m === 3 ? 0.95 : 1.9) * 3.78 - 1.0;
     s += rect(x + w, ry, 1.8, 2.0, T.lead, { rx: 0.2 });
   }
   s += rect(x, y, w, h, T.chip, Object.assign({ rx: 0.4 }, edge(T, T['chip-edge'], T['stroke-detail'])));
@@ -474,4 +474,24 @@ export function to92Package(T, cx, y, bottom, lines, heat) {
     text(cx, y + bh / 2 - 0.4, lines[0], PIN_LABEL, T['chip-print'], { 'font-weight': 600 }) +
     text(cx, y + bh / 2 + PIN_LABEL + 0.2, lines[1], PIN_LABEL, T['chip-print']);
   return s;
+}
+
+export function timeOfFlightPackage(T, cx, mid) {
+  const mm = T.pitch / 2.54;
+  let chipS = '';
+  // VL53L0X, 4.4 × 2.4 mm. Two optical apertures in a moulded housing.
+  const x = cx - 2.2 * mm,
+    y = mid - 1.2 * mm;
+  chipS += rect(x, y, 4.4 * mm, 2.4 * mm, T.chip, { rx: 1.1, ...edge(T, T['chip-edge'], 0.7) });
+  chipS += bevel(T, x, y, 4.4 * mm, 2.4 * mm, 0.75, 1.1);
+  for (const [offset, radius] of [
+    [-1.15, 0.72],
+    [1.2, 0.49],
+  ]) {
+    const lensX = cx + offset * mm;
+    chipS += circle(lensX, mid, radius * mm, T.glass, edge(T, T['metal-edge'], 0.5));
+    chipS += circle(lensX, mid, radius * mm - 0.35, sheen('lens'), { 'fill-opacity': 0.9 });
+  }
+  chipS += line(cx + 0.45, y + 1.3, cx + 0.45, y + 2.4 * mm - 1.3, T['chip-edge'], 0.65);
+  return chipS;
 }

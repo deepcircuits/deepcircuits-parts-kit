@@ -8,6 +8,8 @@ export function pinSignal(name) {
 
 /** Keep the printed name, physical number and optional electrical meaning separate. */
 export function terminal(pin) {
+  // An unused header position can still be printed with a + on the PCB.
+  if (pin.role === 'not connected') return { ...pin, signal: 'passive' };
   const signal = pinSignal(pin.name);
   return {
     ...(signal !== 'passive' && { signal }),

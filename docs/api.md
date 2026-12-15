@@ -31,7 +31,7 @@ Use `name` for the connection and `number` for the physical package position whe
 
 ### Saved layouts
 
-New placements use the standard frame. The named generators `batteryHolder`, `hx711Board` and `multimeter` accept `{ frame: 'legacy' }` for drawings placed with version 0.2.0. This preserves their rotation centers and contacts. Pass the same frame to `multimeterLeadRests(frame)` and `multimeterLeadVia(jack, tip, frame)` so the cables follow the jacks. For a previously compact snap battery use `snapBattery({ frame: 'compact' })`. The older `'legacy'` snap frame has off-grid terminal spacing. These compatibility settings are available on the named generators only.
+New placements use the standard frame. The named generators `batteryHolder`, `hx711Board`, `multimeter`, `touchSensor` and `multiRelayModule` accept `{ frame: 'legacy' }` for drawings placed with version 0.2.0. This preserves their rotation centers and contacts. Pass the same frame to `multimeterLeadRests(frame)` and `multimeterLeadVia(jack, tip, frame)` so the cables follow the jacks. For a full-size snap battery placed before 0.3.0-rc.1 use `snapBattery({ frame: 'v02' })` to retain the original 10.16 mm terminal spacing. New drawings use 12.7 mm. For a previously compact snap battery use `snapBattery({ frame: 'compact' })`. The older `'legacy'` snap frame has off-grid terminal spacing. These compatibility settings are available on the named generators only.
 
 ## State options
 

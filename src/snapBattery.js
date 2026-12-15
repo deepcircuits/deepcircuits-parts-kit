@@ -4,12 +4,14 @@ import { art, bevel, edge, el, line, path, rect, tag, text, tokens } from './cor
  * The compact frame fits small circuits. The legacy frame also preserves saved off-grid terminals. */
 export function snapBattery({ frame = 'standard', voltage = 9 } = {}) {
   const rating = Number.isFinite(voltage) ? voltage : 9;
-  const compact = frame !== 'standard';
+  // IEC miniature snaps have 12.7 mm centers. v02 preserves the former
+  // four-pitch spacing of the full-size drawing in saved layouts.
+  const compact = frame === 'compact' || frame === 'legacy';
   const T = tokens(),
     w = compact ? 48 : 10.4 * T.pitch,
     h = compact ? 64 : 19 * T.pitch;
   const cx = w / 2,
-    offset = frame === 'legacy' ? 8 : compact ? T.pitch : 2 * T.pitch,
+    offset = frame === 'legacy' ? 8 : compact ? T.pitch : (frame === 'v02' ? 2 : 2.5) * T.pitch,
     top = compact ? 10 : 14,
     side = compact ? 7 : 1;
   const caseWidth = w - 2 * side,

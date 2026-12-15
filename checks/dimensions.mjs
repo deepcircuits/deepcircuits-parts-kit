@@ -1,7 +1,17 @@
 // Independent physical targets in millimeters. Measure the emitted geometry,
 // including the outline on inset PCBs, separately from the SVG frame.
 import assert from 'node:assert/strict';
-import { CATALOG, PITCH, drawPart, batteryHolder, multimeter, snapBattery, hx711Board } from '../src/index.js';
+import {
+  CATALOG,
+  PITCH,
+  drawPart,
+  batteryHolder,
+  multimeter,
+  snapBattery,
+  hx711Board,
+  touchSensor,
+  multiRelayModule,
+} from '../src/index.js';
 
 assert.equal(PITCH, 9.6);
 const mm = px => (px * 2.54) / PITCH;
@@ -23,6 +33,40 @@ function size(id, width, height, tag = 'board', art = drawPart(id)) {
   near(w, width, id + ' width');
   near(h, height, id + ' height');
 }
+size('pico-class-board', 21, 50.8);
+size('esp32-dev-board-38-pin', 27.94, 48.26);
+size('gas-sensor', 20, 32);
+size('time-of-flight-sensor', 25, 10.7);
+size('time-of-flight-sensor', 4.4, 2.4, 'chip');
+size('pulse-oximeter', 5.6, 3.3, 'chip');
+size('touch-sensor', 11, 14.7);
+assert.deepEqual(
+  touchSensor()
+    .pins.sort((a, b) => a.x - b.x)
+    .map(p => p.name),
+  ['GND', 'SIG', 'VCC'],
+);
+for (const [channels, w, h] of [
+  [2, 41, 50],
+  [4, 75, 55],
+  [8, 138, 56],
+]) {
+  const id = 'relay-module-' + channels + '-channel';
+  size(id, w, h);
+  const contacts = drawPart(id).pins.slice(channels + 3);
+  for (let i = 0; i < channels; i++) {
+    const group = contacts.slice(3 * i, 3 * i + 3);
+    assert.deepEqual(
+      group.map(p => p.name),
+      ['NO', 'COM', 'NC'].map(n => n + (i + 1)),
+    );
+    near(mm(group[1].x - group[0].x), 5.08, id + ' NO to COM');
+    near(mm(group[2].x - group[1].x), 5.08, id + ' COM to NC');
+  }
+}
+size('potentiometer', 9.53, 9.53, 'body');
+size('slide-switch', 8.5, 3.5, 'body');
+size('dip-switch-8-way', 22.4, 6.6, 'body');
 size('nano-class-board', 18.29, 45);
 size('esp32-dev-board-30-pin', 28.45, 54.61);
 size('load-cell-amplifier', 31.75, 24.13);
@@ -33,12 +77,13 @@ size('seven-segment-display-4-digits', 50.59, 19, 'body');
 size('multimeter', 55, 109, 'body');
 const meter = multimeter();
 near(mm(meter.pins[1].x - meter.pins[0].x), 15.24, 'meter jack spacing');
+near(mm(snapBattery().pins[1].x - snapBattery().pins[0].x), 12.7, '9 V snap pitch');
 near(mm(snapBattery().width), 26.42, '9 V battery width');
 near(mm(snapBattery().height), 48.26, '9 V battery height');
 for (const [cells, w, h] of [
   ['2xAA', 32.9, 59.5],
   ['4xAA', 63, 58],
-  ['6xAA', 93, 58],
+  ['6xAA', 93, 57],
   ['2x18650', 41, 76.12],
 ]) {
   const art = batteryHolder({ cells });
@@ -83,6 +128,38 @@ for (const [art, w, h] of [
   [snapBattery({ frame: 'compact' }), 48, 64],
 ]) {
   assert.deepEqual([art.width, art.height], [w, h]);
+}
+assert.deepEqual(
+  snapBattery({ frame: 'v02' }).pins.map(pin => pin.x),
+  [30.72, 69.12],
+);
+const touch = touchSensor(legacy);
+assert.deepEqual([touch.width, touch.height], [56.69, 92.6]);
+assert.deepEqual(
+  touch.pins.map(({ name, x, y }) => [name, x, y]),
+  [
+    ['SIG', 18.75, 92.6],
+    ['VCC', 28.35, 92.6],
+    ['GND', 37.95, 92.6],
+  ],
+);
+for (const [channels, width] of [
+  [2, 153.6],
+  [4, 288],
+  [8, 556.8],
+]) {
+  const saved = multiRelayModule({ channels, ...legacy });
+  assert.deepEqual([saved.width, saved.height], [width, 201.6]);
+  assert.deepEqual(
+    saved.pins.map(p => p.name),
+    multiRelayModule({ channels }).pins.map(p => p.name),
+  );
+  for (const [i, pin] of saved.pins.entries()) {
+    const j = i - channels - 3;
+    const x = j < 0 ? (j === -1 ? width / PITCH - 1.5 : 1.5 + i) : 2.5 + 7 * Math.floor(j / 3) + 2 * (j % 3);
+    near(mm(pin.x), x * 2.54, 'saved ' + pin.name);
+    near(mm(pin.y), (j < 0 ? 19.8 : 2.8) * 2.54, 'saved ' + pin.name);
+  }
 }
 assert.deepEqual(batteryHolder(legacy).pins, pack.pins);
 assert.deepEqual(
