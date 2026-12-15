@@ -371,7 +371,7 @@ export const CARDS = [
   },
   {
     name: "Multimeter",
-    intro: "The pocket digital multimeter, drawn at about half its size so it sits beside a circuit",
+    intro: "The 55 × 109 mm pocket digital multimeter has a `plastic-amber` holster around a `plastic-black` face, the green LCD with DC and AUTO above its reading, the rotary switch with its two positions (volts and milliamps, each with the DC mark) and three jacks along the foot",
     draw(K, root) {
       K.mount(root, K.multimeter(), { pins: true, scale: 1.5, caption: "no reading" });
       K.mount(root, K.multimeter({ reading: "4.987" }), { scale: 1.5, caption: "volts" });

@@ -2,7 +2,9 @@
 
 A battery holder seen from above at its true size, with a red and a black lead leaving its top edge. The leads end one pitch (+) and two pitches (-) from the left at the top edge whatever the holder, so a host can change the cells without moving a pin.
 
-- `cells`: `2xAA`, `4xAA` (the default) or `6xAA` side by side in a black tray, `2x18650`, or `CR2032`, a coin cell in its round holder.
+The standard four-AA tray is 63 × 58 mm with 3.81 mm of exposed leads. The six-AA tray uses an estimated 93 × 58 mm shell. Set `frame: 'legacy'` when opening a version 0.2 layout.
+
+Choose `2xAA`, `4xAA` (the default), `6xAA`, the same sizes with the `-NiMH` suffix, `2x18650`, `CR2032` or `CR2025` through `cells`.
 
 The cylindrical cells lie in series, each turned against its neighbour: a flat plate at the + end, a spring at the - end, and the tray's print along its bottom wall. No maker's name is printed on a cell.
 

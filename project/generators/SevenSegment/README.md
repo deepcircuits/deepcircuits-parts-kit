@@ -1,6 +1,6 @@
 # SevenSegment
 
-A seven-segment display at the 0.56 inch size: one to four digits on a `segment-face`, pin rows six pitches apart (the real 15.24 mm) with their leg stubs at the top and bottom edges. Provide `digits`, `value` (the characters to show), `color` (the lit lens) and `dp` (which decimal points are lit), or `levels` in place of `value` and `dp`.
+A seven-segment display at the 0.56 inch size: one to four digits on a `segment-face`, pin rows six pitches apart (the real 15.24 mm) with metal contacts visible on the face. Provide `digits`, `value` (the characters to show), `color` (the lit lens) and `dp` (which decimal points are lit), or `levels` in place of `value` and `dp`.
 
 - Each segment is an unlit bar in `segment-off` with its lit twin over it in the lens colour: `[data-segment="digit-segment"]` (the digit from 0; segments 0 to 6 for A to G, 7 the point) with `data-level`. Each digit's bars sit in a `<g data-digit>`.
 - `levels` lights each segment from 0 to 1, eight a digit (A to G, then the point), for a multiplexed or dimmed display whose currents the host averages. A lit segment never shows fainter than `opacity-segment-dim`, so a dimly driven one still reads.
