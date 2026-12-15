@@ -2,14 +2,13 @@
 
 Every change that a user of the package would notice is recorded here, newest first.
 
-## Unreleased
+## 0.2.0 — 2026-12-15
 
+- Added 39 parts, bringing the catalog to 183. New parts include LM358 and LM393 DIP packages, logic and memory chips, motor drivers, panel controls, connectors, film and tantalum capacitors, sensors, a 9 V snap battery and analog symbols. The cartridge fuse has intact and open states.
 - Fixed standalone named imports from `@deepcircuits/parts-kit` in esbuild bundles. Shared drawing helpers now initialize before the first part is drawn.
-- Added dual LM358 and LM393 DIP packages, a pin header, a screw terminal block, panel controls and film and tantalum capacitors. The AS6C62256 has a 600 mil row spacing. Its right row moves three pitches. Keep the previous drawing with saved coordinates when loading an old layout.
+- The AS6C62256 now has 600 mil row spacing. Its right row moves three pitches. Keep the previous drawing with saved coordinates when loading an old layout.
 - Added rechargeable AA packs and CR2025 holders. Set the voltage on the holder or snap battery to match a configured source. Added resistor ratings, metal film, selectable electrolytic sizes and damage states for LEDs and resistors.
 - The inspector shows physical numbers, alternate names, signal classes and active-low markings when available. The visual comparison runs in both themes at two sizes.
-
-- Added 30 catalog entries, including logic and memory chips, motor drivers, a snap battery, bare sensors, a cartridge fuse and analog symbols. The fuse exposes intact and open link states.
 - Compact breadboard drawings retain explicit socket positions. Chip pin names stay readable over a contrasting board, and two-wire actuators now have metal lead ends at their connection points.
 
 - Redrew battery holders and attached the CR2032 leads to the case. Improved the solder joints, sockets, USB shells, radio shields and package markings on boards and discrete parts.
