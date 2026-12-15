@@ -2,24 +2,15 @@
 
 Every change that a user of the package would notice is recorded here, newest first.
 
-## 0.3.0-rc.2 — local release candidate
+## 0.3.0 — 2026-12-15
 
-- Removed the rotary telephone dialer from the catalog, generators, controls, element events and image exports. The rotary encoder remains available.
-- Matched the eight-pin SPI OLED, 16-channel multiplexer, 5050 LED strip and biaxial stepper to the references in the [hardware audit](docs/hardware.md). All 163 physical drawings now have a design or example reference.
-- Preserved pin indexes and added a `legacy` frame on the four named generators for existing circuits.
-
-## 0.3.0-rc.1 — local release candidate
-
-- Audited all 183 default drawings. The [hardware notes](docs/hardware.md) distinguish manufacturer dimensions, example modules and kit conventions.
-- Corrected the 9 V snap spacing, six-AA tray, Pico mounting holes, ESP32 DevKitC V4 PCB, MQ and time-of-flight sensors, touch module, multi-channel relay boards, full breadboard, motors, switches, keypad, trimmer, diodes, tantalum bead and fuse.
-- Clarified the voltage divider terminals. Its VCC connection is a measurement input. The unused + header contact no longer reports positive polarity.
-- For existing placements, `touchSensor` and `multiRelayModule` accept `frame: 'legacy'`. The previous full-size `snapBattery` uses `frame: 'v02'`. See [saved frames](docs/api.md).
-
-## 0.3.0-rc.0 — local release candidate
-
-- Resized AA and 18650 trays, the pocket meter, HX711, classic Nano and 30-pin ESP32, the single MAX7219 module, LED bar graph, seven-segment packages and narrow DIP bodies. The default four-AA tray measures 63 × 58 mm plus 3.81 mm of exposed leads.
-- SOIC and TSSOP drawings show the package leads at their own pitch on carriers. Wires still connect to the same 2.54 mm contacts.
-- Existing layouts can pass `frame: 'legacy'` to `batteryHolder`, `hx711Board` and `multimeter`. Pass the same frame to the meter's probe helpers. The standard 9 V battery remains the default in the kit.
+- The catalog now contains 182 parts. The [hardware audit](docs/hardware.md) covers all 163 physical drawings and identifies the 19 virtual ones. It distinguishes manufacturer drawings from example hardware and community footprints.
+- Removed the rotary telephone dialer, its generator, control helpers, element event and exported images. The rotary encoder remains available.
+- Corrected the 9 V snap battery terminal spacing, AA and 18650 trays, pocket meter, HX711 and touch and relay modules. The default four-AA tray measures 63 × 58 mm plus 3.81 mm of exposed leads.
+- Matched the eight-pin SPI OLED, 16-channel multiplexer, 5050 LED strip and biaxial stepper to published references. The multiplexer's channel row now runs from C15 to C0 from left to right. Pin indexes are unchanged.
+- Updated the classic Nano, Pico mounting holes, ESP32 boards, gas and time-of-flight sensors, breadboards, motors, switches, keypad, displays, trimmer, diodes, tantalum capacitor and fuse. Corrected DIP bodies and the lead pitch on SOIC and TSSOP carriers.
+- Corrected the voltage divider terminal metadata. VCC is the measurement input and the unused + header contact no longer reports positive polarity.
+- Existing circuits can use the [saved layout options](docs/api.md) to preserve rotation centers and wire endpoints. Use `frame: 'v02'` for the previous full-size snap battery and `frame: 'legacy'` for other supported generators.
 
 ## 0.2.0 — 2026-12-15
 
