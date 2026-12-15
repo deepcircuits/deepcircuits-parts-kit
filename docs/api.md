@@ -29,6 +29,10 @@ Use `name` for the connection and `number` for the physical package position whe
 - `resistor({ watts: 0.5, film: 'metal', ohms: 330 })` draws a larger body. The half-watt part needs at least five pitches. `failed: true` on a resistor or LED shows permanent damage. Only apply this when the host reports failure. The fuse uses `blown`.
 - `capacitor({ kind: 'electrolytic', diameter: 8, marking: '470µF' })` draws a marked can. The film and tantalum options also take `marking`. Ceramic discs use `code`. These are visual markings. The host sets capacitance separately.
 
+### Saved layouts
+
+New placements use the standard frame. The named generators `batteryHolder`, `hx711Board` and `multimeter` accept `{ frame: 'legacy' }` for drawings placed with version 0.2.0. This preserves their rotation centers and contacts. Pass the same frame to `multimeterLeadRests(frame)` and `multimeterLeadVia(jack, tip, frame)` so the cables follow the jacks. For a previously compact snap battery use `snapBattery({ frame: 'compact' })`. The older `'legacy'` snap frame has off-grid terminal spacing. These compatibility settings are available on the named generators only.
+
 ## State options
 
 A state option has the same name on every part that has it. `CATALOG` lists each part's own.
@@ -97,7 +101,7 @@ A part's body has fixed colours and looks the same on any background, as a real 
 | `mount(target, artwork, options)`, from `/mount` | Draws an artwork on a page over the pitch grid, for previews (`bundle.css` styles it). |
 | `formatOhms`, `resistorBands`, from `/primitives` | A resistance as text, and its colour bands. |
 | `testLead(props)`, `leadCable(props)`, `probeTip(props)`, from `/primitives` | A test lead from its plug to its probe tip at any two points, touching or at rest: the cable, the probe, or both, with the cable's path, the probe's tail and its pointer outline. |
-| `multimeterLeadRests()`, `multimeterLeadVia(jack, tip)` | Where the multimeter's probes lie when they touch nothing, and the points a cable passes so it never lies across the meter's face, in the meter's pixels. |
+| `multimeterLeadRests(frame)`, `multimeterLeadVia(jack, tip, frame)` | Where the multimeter's probes lie when they touch nothing, and the points a cable passes so it never lies across the meter's face, in the meter's pixels. |
 
 ```js
 import { drawPart, rotateArtwork, toDataUrl } from '@deepcircuits/parts-kit';

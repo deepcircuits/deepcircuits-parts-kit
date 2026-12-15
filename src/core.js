@@ -641,13 +641,44 @@ export function chipTemplate(props) {
       ...(props.aliases?.[name] && { aliases: props.aliases[name] }),
     };
   });
-  const bodyLeft = xl + LEAD;
-  const bodyRight = xr - LEAD;
-  const bodyTop = top - p * 0.6;
+  // The contact grid belongs to the breadboard. A surface-mount IC sits on
+  // a carrier with its own finer lead pitch inside those same connection points.
+  const mm = p / 2.54;
+  const smd = kind !== 'dip';
+  const fine = kind === 'tssop';
+  const leadPitch = (fine ? 0.65 : 1.27) * mm;
+  const packageW = (fine ? 4.4 : 3.9) * mm;
+  const packageH = fine ? Math.max(3, half * 0.65 - 0.2) : half * 1.25 - 0.1;
+  const dipH = { 8: 9.81, 16: 19.3 }[names.length];
+  const bodyLeft = smd ? (width - packageW) / 2 : xl + LEAD;
+  const bodyRight = width - bodyLeft;
+  const bodyTop = smd || dipH ? (height - (smd ? packageH : dipH) * mm) / 2 : top - p * 0.6;
   const bodyBottom = height - bodyTop;
   const cx = (bodyLeft + bodyRight) / 2;
   const cy = height / 2;
-  let s = tag(
+  let s = '';
+  if (smd) {
+    s += tag(
+      'board',
+      rect(xl - 1.5, 1, span + 3, height - 2, T['pcb-teal'], { rx: 2, ...edge(T, T['pcb-teal-edge']) }),
+    );
+    // Fan the legs out to pads under the carrier. Keep the numbered pin
+    // centers at the original grid points for wires in saved layouts.
+    pins.forEach((pn, index) => {
+      const left = index < half;
+      const row = left ? index : names.length - 1 - index;
+      const y = cy + (row - (half - 1) / 2) * leadPitch;
+      const x = left ? bodyLeft : bodyRight;
+      const toe = left ? xl - 0.8 : xr + 0.8;
+      s += line(pn.x, pn.y, toe, y, T.pad, 0.65);
+      s += rect(Math.min(x, toe), y - 0.27 * leadPitch, Math.abs(x - toe), 0.54 * leadPitch, T.metal, {
+        rx: 0.25,
+        'data-package-lead': index + 1,
+      });
+      s += circle(pn.x, pn.y, 1.3, T.pad) + circle(pn.x, pn.y, 0.65, T.hole);
+    });
+  }
+  s += tag(
     'body',
     rect(
       bodyLeft,
@@ -658,26 +689,28 @@ export function chipTemplate(props) {
       Object.assign({ rx: T['radius-chip'] }, edge(T, T['chip-edge'])),
     ),
   );
-  s += path(`M${r2(cx - 2.6)} ${r2(bodyTop)}a2.6 2.6 0 0 0 5.2 0z`, T['chip-print']);
+  if (!smd) s += path(`M${r2(cx - 2.6)} ${r2(bodyTop)}a2.6 2.6 0 0 0 5.2 0z`, T['chip-print']);
   // A moulded index beside pin one. Leave the first row clear for its number.
-  s += circle(bodyLeft + 2.7, bodyTop + 2.6, 1.8, T['chip-edge'], edge(T, T['plastic-grey'], 0.55));
-  s += circle(bodyLeft + 2.7, bodyTop + 2.6, 1.2, T['chip-print']);
+  s += circle(bodyLeft + (dipH ? 6.4 : 2.7), bodyTop + 2.6, 1.8, T['chip-edge'], edge(T, T['plastic-grey'], 0.55));
+  s += circle(bodyLeft + (dipH ? 6.4 : 2.7), bodyTop + 2.6, 1.2, T['chip-print']);
   pins.forEach((pn, index) => {
     const left = pn.x === xl;
-    s +=
-      line(pn.x, pn.y, left ? bodyLeft : bodyRight, pn.y, T['lead-edge'], T['lead-width']) +
-      line(pn.x, pn.y, left ? bodyLeft : bodyRight, pn.y, T.lead, T['lead-width'] - 1.0);
-    // The lead's shoulder where it leaves the body.
-    s += rect(
-      left ? bodyLeft - LEAD * 0.55 : bodyRight,
-      pn.y - 1.7,
-      LEAD * 0.55,
-      3.4,
-      T.lead,
-      Object.assign({ rx: 0.3 }, edge(T, T['lead-edge'], 0.4)),
-    );
-    const shoulderX = left ? bodyLeft - LEAD * 0.55 : bodyRight;
-    s += rect(shoulderX, pn.y - 1.3, LEAD * 0.55, 0.9, T.metal, { rx: 0.25 });
+    if (!smd) {
+      s +=
+        line(pn.x, pn.y, left ? bodyLeft : bodyRight, pn.y, T['lead-edge'], T['lead-width']) +
+        line(pn.x, pn.y, left ? bodyLeft : bodyRight, pn.y, T.lead, T['lead-width'] - 1.0);
+      // The lead's shoulder where it leaves the body.
+      s += rect(
+        left ? bodyLeft - LEAD * 0.55 : bodyRight,
+        pn.y - 1.7,
+        LEAD * 0.55,
+        3.4,
+        T.lead,
+        Object.assign({ rx: 0.3 }, edge(T, T['lead-edge'], 0.4)),
+      );
+      const shoulderX = left ? bodyLeft - LEAD * 0.55 : bodyRight;
+      s += rect(shoulderX, pn.y - 1.3, LEAD * 0.55, 0.9, T.metal, { rx: 0.25 });
+    }
     // The outer labels can sit over a breadboard of either colour. In a
     // themed host, paint a thin canvas-coloured outline behind each glyph.
     s += text(left ? pn.x - 2.2 : pn.x + 2.2, pn.y + NAME * 0.36, printed[index], NAME, 'currentColor', {
@@ -707,6 +740,16 @@ export function chipTemplate(props) {
         'text-anchor': left ? 'start' : 'end',
       });
   });
+  if (smd) {
+    s += bevel(T, bodyLeft, bodyTop, packageW, bodyBottom - bodyTop, 0.85, T['radius-chip']);
+    // Print the part number on the carrier when the moulding is too small.
+    const onCarrier = bodyTop >= 7;
+    s += text(cx, onCarrier ? bodyTop - 1.6 : cy + 1.2, label, PIN_LABEL, onCarrier ? T.silk : T['chip-print'], {
+      textLength: Math.min(textWidth(label.length, PIN_LABEL), onCarrier ? span - 2 : packageW - 2),
+      lengthAdjust: 'spacingAndGlyphs',
+    });
+    return art(width, height, `${label}, ${names.length}-pin ${kind.toUpperCase()} on a carrier`, s, pins);
+  }
   // The moulding: the bevel the bench light gives the epoxy block, ejector-pin marks at both ends.
   s += bevel(T, bodyLeft, bodyTop, bodyRight - bodyLeft, bodyBottom - bodyTop, 1.6, T['radius-chip']);
   s +=

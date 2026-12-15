@@ -272,7 +272,7 @@ export function check(a) {
         .replace(/&gt;/g, '>')
         .replace(/&quot;/g, '"');
       const fs = num(attrs, 'font-size', 4);
-      const tw = textWidth(txt.length, fs);
+      const tw = num(attrs, 'textLength', textWidth(txt.length, fs));
       const tx = num(attrs, 'x', 0);
       const ty = num(attrs, 'y', 0);
       const anchor = attr(attrs, 'text-anchor') || 'middle';

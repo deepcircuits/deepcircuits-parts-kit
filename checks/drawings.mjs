@@ -84,7 +84,7 @@ export function suite(K) {
   'relay 2ch': K.multiRelayModule({channels:2}), 'relay 4ch lit': K.multiRelayModule({indicators:{power:true},status:[true,false,true,false]}), 'relay 8ch no jumper': K.multiRelayModule({channels:8,jumper:false}),
   'analyzer': K.logicAnalyzer({samples:12345,state:'recording',lit:[1,0,1,1,0,0,0,1]}),
   'meter volts': K.multimeter({reading:'4.987'}), 'meter current': K.multimeter({mode:'current',reading:'-12.34'}), 'meter rest': K.multimeter(), 'meter red mA': K.multimeter({mode:'current',redJack:'mA'}),
-  'meter leads': leadArt(K, { width: 40, height: 34, at: { x: 13, y: 6 }, red: { x: 36, y: 2 } }),
+  'meter leads': leadArt(K, { width: 46, height: 55, at: { x: 13, y: 6 }, red: { x: 36, y: 2 } }),
   'rfid': K.rfidModule(),
   'oled sh1107': K.oledSquare({caption:'128x128'}),
   'oled 4pin': K.oledBreakout({pins:['GND','VCC','SCL','SDA']}),
@@ -159,8 +159,8 @@ export function fuzzCases(K) {
   const lrnd = () => (leadSeed = (leadSeed * 1103515245 + 12345) % 2147483648) / 2147483648;
   for (let i = 0; i < 24; i++) {
     const at = { x: 3 + Math.floor(lrnd() * 40), y: 2 + Math.floor(lrnd() * 10) };
-    const tip = () => (lrnd() < 0.25 ? null : { x: 1 + lrnd() * 58, y: 1 + lrnd() * 38 });
-    const o = { width: 60, height: 40, at, redJack: lrnd() < 0.5 ? 'V' : 'mA', black: tip(), red: tip() };
+    const tip = () => (lrnd() < 0.25 ? null : { x: 1 + lrnd() * 68, y: 1 + lrnd() * 58 });
+    const o = { width: 70, height: 60, at, redJack: lrnd() < 0.5 ? 'V' : 'mA', black: tip(), red: tip() };
     cases.push(['test lead ' + i, () => leadArt(K, o)]);
   }
   return cases;

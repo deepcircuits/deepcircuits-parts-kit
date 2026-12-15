@@ -614,28 +614,26 @@ export function logicAnalyzer(props) {
   return art(w, h, `Eight-channel logic analyzer, ${(WORD[state] || 'STOP').toLowerCase()}`, s, pins);
 }
 
-// The multimeter's box, the row its jacks sit on and each jack's x, in pitches.
-const METER = { w: 14, h: 25, jackRow: 21, jacks: { mA: 3, COM: 7, V: 11 } };
+// The pocket meter has a 55 × 109 mm shell and 0.6 inch jack spacing.
+// Older drawings rotate about the center of a 14 × 25 pitch frame.
+function meterGeometry(frame) {
+  const pitch = tokens().pitch;
+  const legacy = frame === 'legacy';
+  const p = legacy ? pitch : 1.5 * pitch;
+  const w = legacy ? 14 * pitch : 2 * r2((27.5 * pitch) / 2.54);
+  const h = legacy ? 25 * pitch : 2 * r2((54.5 * pitch) / 2.54);
+  const jy = r2(h - 4 * p);
+  return { w, h, p, jy, jacks: { mA: w / 2 - 4 * p, COM: w / 2, V: w / 2 + 4 * p } };
+}
 
-/**
- * A pocket digital multimeter, drawn at about half its size so it sits
- * beside a circuit: the `plastic-amber` holster round a `plastic-black`
- * face, the green LCD with its reading and unit, the rotary switch and the
- * three jacks along the foot. The jacks are the pins: `mA` (the fused
- * current input), `COM` and `V`. Both test leads are plugged in: the black
- * plug always in COM and the red one in `redJack` (`V` by default, or
- * `mA`); their cables and probes are drawn with `testLead`. `mode` turns
- * the switch to `voltage` or `current`; `reading` is what the LCD shows and
- * `unit` its unit (the mode's own, V or mA, when left out). No reading
- * shows dashes, as a meter does before it settles. The box is 14 x 25
- * pitches.
- */
+/** A pocket digital multimeter with a rotary switch and three jacks. Black
+ * always plugs into COM. The red plug follows redJack independently of the
+ * dial mode. The test leads use the same frame as the body. */
 export function multimeter(props) {
   props = props || {};
   const T = tokens();
-  const p = T.pitch;
-  const w = METER.w * p;
-  const h = METER.h * p;
+  const { w, h, p, jy, jacks } = meterGeometry(props.frame);
+  const scale = p / T.pitch;
   const redJack = props.redJack === 'mA' ? 'mA' : 'V';
   const mode = props.mode === 'current' ? 'current' : 'voltage';
   const unit = props.unit || (mode === 'current' ? 'mA' : 'V');
@@ -680,17 +678,17 @@ export function multimeter(props) {
   const base = gy + gh - 0.6 * p;
   const right = gx + gw - 0.3 * p;
   const lcd =
-    text(gx + 0.3 * p, gy + p, 'DC', 5, ink, { 'text-anchor': 'start', 'font-weight': 700 }) +
-    text(right, gy + p, 'AUTO', 5, ink, { 'text-anchor': 'end', 'font-weight': 700 }) +
-    text(right - textWidth(unit.length, 10) - 2.4, base, reading, 18, ink, {
+    text(gx + 0.3 * p, gy + p, 'DC', 5 * scale, ink, { 'text-anchor': 'start', 'font-weight': 700 }) +
+    text(right, gy + p, 'AUTO', 5 * scale, ink, { 'text-anchor': 'end', 'font-weight': 700 }) +
+    text(right - textWidth(unit.length, 10 * scale) - 2.4 * scale, base, reading, 18 * scale, ink, {
       'text-anchor': 'end',
       'font-weight': 600,
     }) +
-    text(right, base, unit, 10, ink, { 'text-anchor': 'end', 'font-weight': 700 });
+    text(right, base, unit, 10 * scale, ink, { 'text-anchor': 'end', 'font-weight': 700 });
   s += el('g', { 'data-reading': given, 'data-unit': unit, 'data-mode': mode }, lcd);
   // The rotary switch: its plate, the knob's grip turned to the mode, and the two positions it reads, each with the DC mark.
   const cx = w / 2;
-  const cy = 12.6 * p;
+  const cy = (props.frame === 'legacy' ? 12.6 : 14.3) * p;
   const angle = mode === 'current' ? 45 : -45;
   const grip =
     circle(cx, cy, 2.78 * p, T['plastic-black-edge'], edge(T, T['lead-edge'], 0.75)) +
@@ -731,15 +729,17 @@ export function multimeter(props) {
     const lx = cx + 4.6 * p * Math.sin(rad);
     const ly = cy - 4.6 * p * Math.cos(rad);
     s += tick(3.4 * p, 3.9 * p);
-    s += text(lx - 3, ly, name, 7, white, { 'font-weight': 700 }) + dc(lx - 3 + textWidth(name.length, 7) / 2 + 1, ly);
+    s +=
+      text(lx - 3, ly, name, 7 * scale, white, { 'font-weight': 700 }) +
+      dc(lx - 3 + textWidth(name.length, 7 * scale) / 2 + 1, ly);
   }
   // The jacks along the foot: red for the inputs, black for COM, each a socket with its contact sleeve.
   const pins = [];
-  const jy = METER.jackRow * p;
+  const plug = { ...T, pitch: p };
   for (const [x, name, ring, rating] of [
-    [METER.jacks.mA * p, 'mA', T['plastic-red'], '400mA MAX'],
-    [METER.jacks.COM * p, 'COM', T['plastic-black'], ''],
-    [METER.jacks.V * p, 'V', T['plastic-red'], '600V MAX'],
+    [jacks.mA, 'mA', T['plastic-red'], '400mA MAX'],
+    [jacks.COM, 'COM', T['plastic-black'], ''],
+    [jacks.V, 'V', T['plastic-red'], '600V MAX'],
   ]) {
     s += tag(
       'socket',
@@ -750,13 +750,12 @@ export function multimeter(props) {
         circle(x, jy, 0.22 * p, T.cavity),
       { 'data-jack': name, 'data-hook': `jack-${name}` },
     );
-    s += text(x, jy - 1.9 * p, name, 6, white, { 'font-weight': 700 });
-    if (rating) s += text(x, jy + 2.4 * p, rating, 4.5, white);
+    s += text(x, jy - 1.9 * p, name, 6 * scale, white, { 'font-weight': 700 });
+    if (rating) s += text(x, jy + 2.4 * p, rating, 4.5 * scale, white);
     pins.push({ name, x, y: jy });
   }
   // The two plugs over their sockets: black in COM, red in the jack it was put in.
-  s +=
-    meterPlug(T, METER.jacks.COM * p, jy, 'black', 'COM') + meterPlug(T, METER.jacks[redJack] * p, jy, 'red', redJack);
+  s += meterPlug(plug, jacks.COM, jy, 'black', 'COM') + meterPlug(plug, jacks[redJack], jy, 'red', redJack);
   const label = `Multimeter on ${mode === 'current' ? 'milliamps' : 'volts'}, red lead in ${redJack}, ${given ? `reading ${given} ${unit}` : 'no reading'}`;
   return art(w, h, label, s, pins);
 }
@@ -766,12 +765,11 @@ export function multimeter(props) {
  * outward and their tails meeting under COM, in the drawing's pixels. Each is a probe pose (`probeTip`'s point and
  * angle), so the rests move and turn with the meter.
  */
-export function multimeterLeadRests() {
+export function multimeterLeadRests(frame) {
   const p = tokens().pitch;
-  return {
-    black: { x: r2(-1.5 * p), y: r2(26.6 * p), angle: 180 },
-    red: { x: r2(15.5 * p), y: r2(26.6 * p), angle: 0 },
-  };
+  const { w, h } = meterGeometry(frame);
+  const y = r2(h + 1.6 * p);
+  return { black: { x: r2(w / 2 - 8.5 * p), y, angle: 180 }, red: { x: r2(w / 2 + 8.5 * p), y, angle: 0 } };
 }
 
 /**
@@ -779,12 +777,11 @@ export function multimeterLeadRests() {
  * cable never lies across the meter's face: none for a tip below the jacks; else past the meter's lower corner on the
  * tip's side, and also past its upper corner on that side when the tip is above the meter and not clear of its side.
  */
-export function multimeterLeadVia(jack, tip) {
+export function multimeterLeadVia(jack, tip, frame) {
   const p = tokens().pitch;
-  const w = METER.w * p;
-  const h = METER.h * p;
+  const { w, h, jy } = meterGeometry(frame);
   const t = { x: Number(tip && tip.x) || 0, y: Number(tip && tip.y) || 0 };
-  if (t.y >= METER.jackRow * p) return [];
+  if (t.y >= jy) return [];
   const side = t.x < w / 2 ? -1.4 * p : w + 1.4 * p;
   const out = [{ x: r2(side), y: r2(h + 0.8 * p) }];
   if (t.y < 0 && t.x > -1.4 * p && t.x < w + 1.4 * p) out.push({ x: r2(side), y: r2(-1.4 * p) });

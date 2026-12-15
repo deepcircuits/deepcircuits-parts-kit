@@ -1,0 +1,92 @@
+// Independent physical targets in millimeters. Measure the emitted geometry,
+// including the outline on inset PCBs, separately from the SVG frame.
+import assert from 'node:assert/strict';
+import { CATALOG, PITCH, drawPart, batteryHolder, multimeter, snapBattery, hx711Board } from '../src/index.js';
+
+assert.equal(PITCH, 9.6);
+const mm = px => (px * 2.54) / PITCH;
+const near = (got, expected, name, tolerance = 0.015) =>
+  assert(Math.abs(got - expected) <= tolerance, `${name}: expected ${expected} mm, got ${got.toFixed(3)} mm`);
+function attr(shape, name) {
+  return Number(shape.match(new RegExp(' ' + name + '="([^"]+)"'))?.[1]);
+}
+function box(art, tag = 'body', outline = false) {
+  const start = art.svg.indexOf(`data-part="${tag}"`);
+  assert(start >= 0, art.svg.slice(0, 150));
+  const shape = art.svg.slice(start).match(/<rect [^>]+>/)?.[0];
+  assert(shape);
+  const stroke = outline ? attr(shape, 'stroke-width') : 0;
+  return ['width', 'height'].map(dim => mm(attr(shape, dim) + stroke));
+}
+function size(id, width, height, tag = 'board', art = drawPart(id)) {
+  const [w, h] = box(art, tag, tag === 'board');
+  near(w, width, id + ' width');
+  near(h, height, id + ' height');
+}
+size('nano-class-board', 18.29, 45);
+size('esp32-dev-board-30-pin', 28.45, 54.61);
+size('load-cell-amplifier', 31.75, 24.13);
+size('led-matrix-8x8', 32, 50);
+size('led-bar-graph', 25.4, 10.2, 'body');
+size('seven-segment-display-1-digit', 12.49, 19.05, 'body');
+size('seven-segment-display-4-digits', 50.59, 19, 'body');
+size('multimeter', 55, 109, 'body');
+const meter = multimeter();
+near(mm(meter.pins[1].x - meter.pins[0].x), 15.24, 'meter jack spacing');
+near(mm(snapBattery().width), 26.42, '9 V battery width');
+near(mm(snapBattery().height), 48.26, '9 V battery height');
+for (const [cells, w, h] of [
+  ['2xAA', 32.9, 59.5],
+  ['4xAA', 63, 58],
+  ['6xAA', 93, 58],
+  ['2x18650', 41, 76.12],
+]) {
+  const art = batteryHolder({ cells });
+  const [width, height] = box(art);
+  near(width + mm(0.8), w, cells + ' tray width');
+  near(height, h, cells + ' tray length');
+  near(mm(art.height) - height, 3.81, cells + ' exposed leads');
+  if (cells.endsWith('AA')) assert.deepEqual(box(batteryHolder({ cells: cells + '-NiMH' })), [width, height]);
+}
+const pack = batteryHolder();
+const uno = drawPart('uno-class-board');
+assert(
+  (pack.width * pack.height) / (uno.width * uno.height) < 1.02,
+  '4×AA drawing should be close to the Uno footprint',
+);
+for (const part of CATALOG.filter(c => c.family === 'chip')) {
+  const art = drawPart(part.id);
+  if (art.pins.length < 8) continue;
+  const n = art.pins.length;
+  const surface = part.id === 'nlsf595-driver';
+  if (surface) size(part.id, 4.4, 5, 'body', art);
+  else size(part.id, n === 28 ? 13.97 : 6.35, { 8: 9.81, 14: 18.29, 16: 19.3, 28: 36.07 }[n], 'body', art);
+  near(mm(art.pins.at(-1).x - art.pins[0].x), surface ? 5.08 : n === 28 ? 15.24 : 7.62, part.id + ' row spacing');
+  if (!part.options.package) continue;
+  for (const [kind, pitch] of [
+    ['tssop', 0.65],
+    ['soic', 1.27],
+  ]) {
+    const carrier = drawPart(part.id, { package: kind });
+    const legs = [...carrier.svg.matchAll(/<rect [^>]*data-package-lead="\d+"[^>]*>/g)];
+    assert.equal(legs.length, n);
+    near(mm(attr(legs[1][0], 'y') - attr(legs[0][0], 'y')), pitch, part.id + ' ' + kind);
+    near(mm(carrier.pins[1].y - carrier.pins[0].y), 2.54, part.id + ' carrier');
+  }
+}
+// These centers and contacts are part of the coordinate system of saved layouts.
+const legacy = { frame: 'legacy' };
+for (const [art, w, h] of [
+  [multimeter(legacy), 134.4, 240],
+  [batteryHolder(legacy), 243.4, 262],
+  [hx711Board(legacy), 115.2, 91.2],
+  [snapBattery({ frame: 'compact' }), 48, 64],
+]) {
+  assert.deepEqual([art.width, art.height], [w, h]);
+}
+assert.deepEqual(batteryHolder(legacy).pins, pack.pins);
+assert.deepEqual(
+  hx711Board(legacy).pins.map(p => p.x),
+  [105.6, 105.6, 105.6, 105.6, 105.6, 9.6, 9.6, 9.6, 9.6, 9.6],
+);
+console.log('Physical dimensions, package pitches, carrier pins and saved frames verified.');

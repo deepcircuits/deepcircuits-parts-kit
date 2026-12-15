@@ -410,15 +410,15 @@ export function ledBarGraph(props) {
   for (let i = 0; i < n; i++) pins.push({ name: `A${i + 1}`, x: (i + 1) * p, y: 1.0 * p });
   for (let j = 0; j < n; j++) pins.push({ name: `K${j + 1}`, x: (j + 1) * p, y: 4.0 * p });
   const bx0 = 0.5 * p;
-  const by0 = 0.8 * p;
+  const bh = (10.2 * p) / 2.54;
+  const by0 = cy - bh / 2;
   const bw = 10 * p;
-  const bh = 3.4 * p;
   // The twenty leads, as the kit's DIP chips show them: a short two-tone stub out of each long edge, the handle where it meets the body.
   for (let q = 0; q < n; q++) {
     const lx = (q + 1) * p;
     [
-      [0.45 * p, by0],
-      [by0 + bh, 4.55 * p],
+      [0.15 * p, by0],
+      [by0 + bh, 4.85 * p],
     ].forEach(seg => {
       s += tag(
         'leg',

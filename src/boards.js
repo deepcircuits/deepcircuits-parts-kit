@@ -79,12 +79,17 @@ export function devBoardTemplate(props) {
   const top = moduleTop ? modH : (props.topPitches || 2.4) * p;
   const h = top + (rows - 1) * p + (icspNames ? p : 0) + (moduleTop ? (dual ? 5.0 : 4.0) * p : 1.4 * p);
   let s = '';
+  // On the classic Nano the USB shell projects past the PCB. The connector,
+  // socket coordinates and rotation center stay in the original drawing frame.
+  const nano = icspNames && rows === 15 && props.widthPitches === 7.2;
+  const inset = nano ? h - (45 * p) / 2.54 : 0;
   const span = Math.round((w - 1.6 * p) / p) * p;
   const leftX = (w - span) / 2;
   const rightX = leftX + span;
   s += board({
     width: w,
-    height: h,
+    height: h - inset,
+    y: inset,
     finish: props.finish || 'teal',
     holes: true,
     mark:
@@ -270,8 +275,8 @@ export function devBoardTemplate(props) {
     // The top row, left to right: USB, the two indicators, the regulator and a capacitor where the board is wide enough, the reset button at the right.
     s += microUsb(T, 2.5 * p, 0.2 * p, 2.6 * p, 1.5 * p, 'up');
     s += indicator({
-      x: 4.05 * p,
-      y: 0.45 * p,
+      x: nano ? 3.8 * p : 4.05 * p,
+      y: nano ? 1.15 * p : 0.45 * p,
       size: 0.8 * p,
       color: 'green',
       on: ind.power,
@@ -281,8 +286,8 @@ export function devBoardTemplate(props) {
       label: 'ON',
     });
     s += indicator({
-      x: 5.0 * p,
-      y: 0.45 * p,
+      x: nano ? 4.75 * p : 5.0 * p,
+      y: nano ? 1.15 * p : 0.45 * p,
       size: 0.8 * p,
       color: 'yellow',
       on: ind.user,
@@ -1428,7 +1433,7 @@ export function espDevKitTemplate(props) {
   let s = '';
   s += board({
     width: w,
-    height: h,
+    height: rows === 15 ? 21.5 * p : h,
     finish: fin,
     holes: false,
     mark: props.mark === false ? undefined : { x: w / 2 + 2.0 * p, y: h - 3.5 * p, size: 0.7 * p },
@@ -1519,7 +1524,7 @@ export function espDevKitTemplate(props) {
     smd(T, 'capacitor', 3.0 * p, 16.4 * p, true) +
     smd(T, 'capacitor', 7.0 * p, 16.4 * p, true);
   // The buttons flank the micro USB at the bottom edge.
-  const by = h - 3.6 * p;
+  const by = h - (rows === 15 ? 4.0 : 3.6) * p;
   s +=
     tactile(T, f, 0.8 * p, by, 1.5 * p, 'EN', undefined) +
     tactile(T, f, w - 2.3 * p, by, 1.5 * p, 'BOOT', 'boot-button');

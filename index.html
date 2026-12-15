@@ -943,9 +943,9 @@ const CARDS = [
         var inner = '<g transform="translate(' + ox + " " + oy + ')">' + face + "<\/g>" + pads + cables + probes;
         return { width: w, height: h, svg: K.svg(w, h, "A multimeter and its test leads", inner), pins: [] };
       }
-      K.mount(root, bench(24 * p, 34 * p, 5 * p, 5 * p, "V", {}), { grid: false, caption: "both probes at rest" });
-      K.mount(root, bench(34 * p, 34 * p, 4 * p, 6 * p, "V", { red: { x: 30 * p, y: 3 * p } }), { grid: false, caption: "the red probe touching, routed round the face" });
-      K.mount(root, bench(34 * p, 34 * p, 16 * p, 6 * p, "mA", { black: { x: 3 * p, y: 30 * p }, red: { x: 3 * p, y: 2 * p } }), { grid: false, caption: "red lead in mA, both touching" });
+      K.mount(root, bench(32 * p, 52 * p, 5 * p, 5 * p, "V", {}), { grid: false, caption: "both probes at rest" });
+      K.mount(root, bench(43 * p, 55 * p, 4 * p, 6 * p, "V", { red: { x: 38 * p, y: 3 * p } }), { grid: false, caption: "the red probe touching, routed round the face" });
+      K.mount(root, bench(43 * p, 55 * p, 16 * p, 6 * p, "mA", { black: { x: 3 * p, y: 30 * p }, red: { x: 3 * p, y: 2 * p } }), { grid: false, caption: "red lead in mA, both touching" });
     },
   },
   {

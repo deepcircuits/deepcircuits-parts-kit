@@ -23458,21 +23458,21 @@
         "HX711",
         "scale"
       ],
-      "width": 115.2,
+      "width": 120,
       "height": 91.2,
       "pins": [
         {
           "signal": "power",
           "name": "VCC",
-          "x": 105.6,
+          "x": 108,
           "y": 28.8
         },
-        { "name": "DT", "x": 105.6, "y": 38.4 },
-        { "name": "SCK", "x": 105.6, "y": 48 },
+        { "name": "DT", "x": 108, "y": 38.4 },
+        { "name": "SCK", "x": 108, "y": 48 },
         {
           "signal": "ground",
           "name": "GND",
-          "x": 105.6,
+          "x": 108,
           "y": 57.6,
           "aliases": [
             "Ground"
@@ -23481,14 +23481,14 @@
         {
           "signal": "power",
           "name": "VDD",
-          "x": 105.6,
+          "x": 108,
           "y": 19.2
         },
-        { "name": "RED", "x": 9.6, "y": 19.2 },
-        { "name": "BLK", "x": 9.6, "y": 28.8 },
-        { "name": "WHT", "x": 9.6, "y": 38.4 },
-        { "name": "GRN", "x": 9.6, "y": 48 },
-        { "name": "YLW", "x": 9.6, "y": 57.6 }
+        { "name": "RED", "x": 12, "y": 19.2 },
+        { "name": "BLK", "x": 12, "y": 28.8 },
+        { "name": "WHT", "x": 12, "y": 38.4 },
+        { "name": "GRN", "x": 12, "y": 48 },
+        { "name": "YLW", "x": 12, "y": 57.6 }
       ],
       "hooks": [],
       "images": [
@@ -24363,12 +24363,12 @@
         "ammeter",
         "meter"
       ],
-      "width": 134.4,
-      "height": 240,
+      "width": 207.88,
+      "height": 411.96,
       "pins": [
-        { "name": "mA", "x": 28.8, "y": 201.6 },
-        { "name": "COM", "x": 67.2, "y": 201.6 },
-        { "name": "V", "x": 105.6, "y": 201.6 }
+        { "name": "mA", "x": 46.34, "y": 354.36 },
+        { "name": "COM", "x": 103.94, "y": 354.36 },
+        { "name": "V", "x": 161.54, "y": 354.36 }
       ],
       "hooks": [
         "knob",
@@ -28090,8 +28090,8 @@
         "18650",
         "CR2032"
       ],
-      "width": 243.4,
-      "height": 262,
+      "width": 238.11,
+      "height": 233.61,
       "pins": [
         {
           "name": "+",
@@ -28126,8 +28126,8 @@
           "options": {
             "cells": "2xAA"
           },
-          "width": 127.75,
-          "height": 262
+          "width": 124.35,
+          "height": 239.28
         },
         {
           "file": "battery-holder--cells-6-aa.svg",
@@ -28135,8 +28135,8 @@
           "options": {
             "cells": "6xAA"
           },
-          "width": 359.06,
-          "height": 262
+          "width": 351.5,
+          "height": 233.61
         },
         {
           "file": "battery-holder--cells-2-aa-nimh.svg",
@@ -28144,8 +28144,8 @@
           "options": {
             "cells": "2xAA-NiMH"
           },
-          "width": 127.75,
-          "height": 262
+          "width": 124.35,
+          "height": 239.28
         },
         {
           "file": "battery-holder--cells-4-aa-nimh.svg",
@@ -28160,8 +28160,8 @@
           "options": {
             "cells": "6xAA-NiMH"
           },
-          "width": 359.06,
-          "height": 262
+          "width": 351.5,
+          "height": 233.61
         },
         {
           "file": "battery-holder--cells-2-18650.svg",
@@ -28169,8 +28169,8 @@
           "options": {
             "cells": "2x18650"
           },
-          "width": 158.74,
-          "height": 316.8
+          "width": 154.96,
+          "height": 302.1
         },
         {
           "file": "battery-holder--cells-cr2032.svg",

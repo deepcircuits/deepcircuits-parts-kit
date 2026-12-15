@@ -51,7 +51,7 @@ export interface SlideSwitchProps { contact?: 1 | 3 }
 export interface CapacitorProps { kind?: 'electrolytic' | 'ceramic' | 'film' | 'tantalum'; code?: string; marking?: string; diameter?: 5 | 8 }
 /** A battery holder from above with its two leads, + (red) one pitch and - (black) two pitches from the left at the top edge whatever the holder: 2, 4 or 6 AA cells, two 18650 cells, or a CR2032 coin cell. */
 export type BatteryCells = '2xAA' | '4xAA' | '6xAA' | '2xAA-NiMH' | '4xAA-NiMH' | '6xAA-NiMH' | '2x18650' | 'CR2032' | 'CR2025';
-export interface BatteryHolderProps { cells?: BatteryCells; voltage?: number }
+export interface BatteryHolderProps { /** Retain the drawing frame of a saved v0.2 layout. */ frame?: 'standard' | 'legacy'; cells?: BatteryCells; voltage?: number }
 /** sealed: the active buzzer, its sound hole under the white seal it is sold with. */
 export interface BuzzerProps { live?: LiveState; sealed?: boolean }
 export interface ModuleProps { label?: string; pins?: readonly string[]; finish?: Finish; part?: 'chip' | 'sensor' | 'can' | 'dual-can' | 'dome' | 'microsd' | 'rtc' | 'none'; /** A second row of pads along the top edge (the HX711's load-cell pads). */ extraPads?: readonly string[]; /** A can's diameter in pitches (2.6 by default; 6 for the HC-SR04's 16 mm cans). */ canPitches?: number; /** A dome's diameter in pitches (3 by default; 9 for the PIR's 23 mm lens). */ domePitches?: number; /** A sensor housing's vents: slots (DHT22) or holes (DHT11). */ vent?: 'slots' | 'holes'; /** The sensor housing's plastic: white (default) or the DHT11's blue. */ housing?: 'white' | 'blue'; /** A chip module's package: a SOIC with leads (default), a metal-lid LGA with its vent hole, a QFN with pads on four sides, a pulse oximeter or a time-of-flight sensor. */ ic?: 'soic' | 'lga' | 'qfn' | 'optical' | 'tof'; widthPitches?: number; heightPitches?: number; /** The board's true width in mm, overriding widthPitches (the GY-521 is 21). */ width?: number; /** The board's true height in mm, overriding heightPitches (the GY-521 is 16). */ height?: number; holes?: boolean; description?: string; /** false hides the maker's mark. */ mark?: boolean }
@@ -168,7 +168,7 @@ export interface RelayModuleProps { /** The photographed board is red. */ finish
 export interface MultiRelayModuleProps { channels?: 2 | 4 | 8; jumper?: boolean; finish?: Finish; indicators?: { power?: boolean }; status?: readonly boolean[] }
 export interface LogicAnalyzerProps { channels?: readonly string[]; lit?: readonly (boolean | 0 | 1)[]; samples?: number; state?: 'idle' | 'armed' | 'recording' | 'paused' | 'full' | 'error'; activity?: number; /** Accepted and ignored: the label prints the analyzer's own name and channel table. */ label?: string }
 /** The pocket multimeter: jacks mA, COM and V along its foot, with both test leads' plugs in them: black in COM, red in `redJack`. `mode` turns its switch to voltage (the default) or current; `reading` is what its LCD shows (dashes when left out) and `unit` the unit beside it (the mode's own, V or mA, when left out). */
-export interface MultimeterProps { mode?: 'voltage' | 'current'; /** The jack the red lead's plug sits in, V by default; the black is always in COM. */ redJack?: 'V' | 'mA'; reading?: string; unit?: '' | 'mV' | 'V' | 'mA' }
+export interface MultimeterProps { /** Retain the drawing frame of a saved v0.2 layout. */ frame?: 'standard' | 'legacy'; mode?: 'voltage' | 'current'; /** The jack the red lead's plug sits in, V by default; the black is always in COM. */ redJack?: 'V' | 'mA'; reading?: string; unit?: '' | 'mV' | 'V' | 'mA' }
 /** A point in drawing pixels. */
 export interface KitPoint { readonly x: number; readonly y: number }
 /** A box in drawing pixels, from its top-left (x0, y0) to its bottom-right (x1, y1). */
@@ -202,7 +202,7 @@ export interface UltrasonicRangerProps { label?: string; pins?: readonly string[
 export interface Bmp180BoardProps { /** The five-pin 15 x 13 mm module (default) or the four-pin 10 x 12.5 mm GY-68. */ variant?: 'five-pin' | 'gy68'; pins?: readonly string[]; finish?: Finish }
 export interface PirModuleProps { pins?: readonly string[]; finish?: Finish }
 export interface GasModuleProps { label?: string; pins?: readonly string[]; /** The print beside the pins, in pin order, where the board prints other names than pins (DO for DOUT); pins by default. */ labels?: readonly string[]; finish?: Finish; indicators?: { power?: boolean; out?: boolean } }
-export interface Hx711BoardProps { pins?: readonly string[]; /** The load-cell pads down the left edge. */ cellPads?: readonly string[]; finish?: Finish }
+export interface Hx711BoardProps { /** Retain the drawing frame of a saved v0.2 layout. */ frame?: 'standard' | 'legacy'; pins?: readonly string[]; /** The load-cell pads down the left edge. */ cellPads?: readonly string[]; finish?: Finish }
 export interface MicrosdModuleProps { pins?: readonly string[]; finish?: Finish }
 export interface RtcModuleProps { pins?: readonly string[]; label?: string; finish?: Finish }
 /** The DS3231 module (ZS-042 layout): six pins on the right-angle header, the pass-through pads drawn but not pins. */
@@ -720,9 +720,9 @@ export interface PartsKit {
   /** The pocket multimeter, its LCD showing the reading it is given. */
   multimeter(props?: MultimeterProps): Artwork;
   /** Where the multimeter's probes lie when they touch nothing: below it, points outward, in the drawing's pixels. */
-  multimeterLeadRests(): { readonly black: ProbePose; readonly red: ProbePose };
+  multimeterLeadRests(frame?: MultimeterProps['frame']): { readonly black: ProbePose; readonly red: ProbePose };
   /** The points a lead's cable passes from `jack` to a probe at `tip` (drawing pixels) so it never lies across the meter's face; none for a tip below the jacks. */
-  multimeterLeadVia(jack: 'mA' | 'COM' | 'V', tip: KitPoint): readonly KitPoint[];
+  multimeterLeadVia(jack: 'mA' | 'COM' | 'V', tip: KitPoint, frame?: MultimeterProps['frame']): readonly KitPoint[];
   rfidModule(props?: RfidModuleProps): Artwork;
   picoBoardTemplate(props?: PicoBoardProps): Artwork;
   nucleo32BoardTemplate(props?: Nucleo32BoardProps): Artwork;

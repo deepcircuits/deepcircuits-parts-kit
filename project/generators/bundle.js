@@ -522,13 +522,40 @@ var PartsKit = (() => {
         ...((_c = props.aliases) == null ? void 0 : _c[name]) && { aliases: props.aliases[name] }
       };
     });
-    const bodyLeft = xl + LEAD;
-    const bodyRight = xr - LEAD;
-    const bodyTop = top - p * 0.6;
+    const mm = p / 2.54;
+    const smd2 = kind !== "dip";
+    const fine = kind === "tssop";
+    const leadPitch = (fine ? 0.65 : 1.27) * mm;
+    const packageW = (fine ? 4.4 : 3.9) * mm;
+    const packageH = fine ? Math.max(3, half * 0.65 - 0.2) : half * 1.25 - 0.1;
+    const dipH = { 8: 9.81, 16: 19.3 }[names.length];
+    const bodyLeft = smd2 ? (width - packageW) / 2 : xl + LEAD;
+    const bodyRight = width - bodyLeft;
+    const bodyTop = smd2 || dipH ? (height - (smd2 ? packageH : dipH) * mm) / 2 : top - p * 0.6;
     const bodyBottom = height - bodyTop;
     const cx = (bodyLeft + bodyRight) / 2;
     const cy = height / 2;
-    let s = tag(
+    let s = "";
+    if (smd2) {
+      s += tag(
+        "board",
+        rect(xl - 1.5, 1, span + 3, height - 2, T["pcb-teal"], { rx: 2, ...edge(T, T["pcb-teal-edge"]) })
+      );
+      pins.forEach((pn, index) => {
+        const left = index < half;
+        const row = left ? index : names.length - 1 - index;
+        const y = cy + (row - (half - 1) / 2) * leadPitch;
+        const x = left ? bodyLeft : bodyRight;
+        const toe = left ? xl - 0.8 : xr + 0.8;
+        s += line(pn.x, pn.y, toe, y, T.pad, 0.65);
+        s += rect(Math.min(x, toe), y - 0.27 * leadPitch, Math.abs(x - toe), 0.54 * leadPitch, T.metal, {
+          rx: 0.25,
+          "data-package-lead": index + 1
+        });
+        s += circle(pn.x, pn.y, 1.3, T.pad) + circle(pn.x, pn.y, 0.65, T.hole);
+      });
+    }
+    s += tag(
       "body",
       rect(
         bodyLeft,
@@ -539,22 +566,24 @@ var PartsKit = (() => {
         Object.assign({ rx: T["radius-chip"] }, edge(T, T["chip-edge"]))
       )
     );
-    s += path(`M${r2(cx - 2.6)} ${r2(bodyTop)}a2.6 2.6 0 0 0 5.2 0z`, T["chip-print"]);
-    s += circle(bodyLeft + 2.7, bodyTop + 2.6, 1.8, T["chip-edge"], edge(T, T["plastic-grey"], 0.55));
-    s += circle(bodyLeft + 2.7, bodyTop + 2.6, 1.2, T["chip-print"]);
+    if (!smd2) s += path(`M${r2(cx - 2.6)} ${r2(bodyTop)}a2.6 2.6 0 0 0 5.2 0z`, T["chip-print"]);
+    s += circle(bodyLeft + (dipH ? 6.4 : 2.7), bodyTop + 2.6, 1.8, T["chip-edge"], edge(T, T["plastic-grey"], 0.55));
+    s += circle(bodyLeft + (dipH ? 6.4 : 2.7), bodyTop + 2.6, 1.2, T["chip-print"]);
     pins.forEach((pn, index) => {
       const left = pn.x === xl;
-      s += line(pn.x, pn.y, left ? bodyLeft : bodyRight, pn.y, T["lead-edge"], T["lead-width"]) + line(pn.x, pn.y, left ? bodyLeft : bodyRight, pn.y, T.lead, T["lead-width"] - 1);
-      s += rect(
-        left ? bodyLeft - LEAD * 0.55 : bodyRight,
-        pn.y - 1.7,
-        LEAD * 0.55,
-        3.4,
-        T.lead,
-        Object.assign({ rx: 0.3 }, edge(T, T["lead-edge"], 0.4))
-      );
-      const shoulderX = left ? bodyLeft - LEAD * 0.55 : bodyRight;
-      s += rect(shoulderX, pn.y - 1.3, LEAD * 0.55, 0.9, T.metal, { rx: 0.25 });
+      if (!smd2) {
+        s += line(pn.x, pn.y, left ? bodyLeft : bodyRight, pn.y, T["lead-edge"], T["lead-width"]) + line(pn.x, pn.y, left ? bodyLeft : bodyRight, pn.y, T.lead, T["lead-width"] - 1);
+        s += rect(
+          left ? bodyLeft - LEAD * 0.55 : bodyRight,
+          pn.y - 1.7,
+          LEAD * 0.55,
+          3.4,
+          T.lead,
+          Object.assign({ rx: 0.3 }, edge(T, T["lead-edge"], 0.4))
+        );
+        const shoulderX = left ? bodyLeft - LEAD * 0.55 : bodyRight;
+        s += rect(shoulderX, pn.y - 1.3, LEAD * 0.55, 0.9, T.metal, { rx: 0.25 });
+      }
       s += text(left ? pn.x - 2.2 : pn.x + 2.2, pn.y + NAME * 0.36, printed[index], NAME, "currentColor", {
         "text-anchor": left ? "end" : "start",
         "font-weight": 600,
@@ -582,6 +611,15 @@ var PartsKit = (() => {
           "text-anchor": left ? "start" : "end"
         });
     });
+    if (smd2) {
+      s += bevel(T, bodyLeft, bodyTop, packageW, bodyBottom - bodyTop, 0.85, T["radius-chip"]);
+      const onCarrier = bodyTop >= 7;
+      s += text(cx, onCarrier ? bodyTop - 1.6 : cy + 1.2, label, PIN_LABEL, onCarrier ? T.silk : T["chip-print"], {
+        textLength: Math.min(textWidth(label.length, PIN_LABEL), onCarrier ? span - 2 : packageW - 2),
+        lengthAdjust: "spacingAndGlyphs"
+      });
+      return art(width, height, `${label}, ${names.length}-pin ${kind.toUpperCase()} on a carrier`, s, pins);
+    }
     s += bevel(T, bodyLeft, bodyTop, bodyRight - bodyLeft, bodyBottom - bodyTop, 1.6, T["radius-chip"]);
     s += circle(cx, bodyTop + 4.2, 1.1, "none", {
       stroke: T["chip-edge"],
@@ -2018,7 +2056,8 @@ var PartsKit = (() => {
     const voltage = Number.isFinite(props.voltage) ? props.voltage : spec.voltage;
     const rating = `${spec.label}  ${voltage}V`;
     const coin = spec.cells === 1;
-    const trayTop = 3 * p;
+    const legacy = props.frame === "legacy";
+    const trayTop = !coin && !legacy ? 1.5 * p : 3 * p;
     let s = "";
     let w;
     let h;
@@ -2061,11 +2100,15 @@ var PartsKit = (() => {
       );
     } else {
       const wall = 1.6 * mm;
-      const pitch = (spec.d + 0.8) * mm;
+      const aa2 = spec.d === 14.5;
+      const oldWidth = spec.cells * (spec.d + 0.8) + 3.2;
+      const oldHeight = spec.l + 11.2;
+      const [width, length] = legacy ? [oldWidth, oldHeight] : aa2 ? { 2: [32.9, 59.5], 4: [63, 58], 6: [93, 58] }[spec.cells] : [41, 76.12];
+      w = width * mm;
+      const trayH = length * mm;
+      const pitch = (w - 2 * wall) / spec.cells;
       const cellW = spec.d * mm;
-      const contact = 4 * mm;
-      w = spec.cells * pitch + 2 * wall;
-      const trayH = spec.l * mm + 2 * contact + 2 * wall;
+      const contact = (trayH - 2 * wall - spec.l * mm) / 2;
       h = trayTop + trayH;
       s += tag(
         "body",
@@ -2081,7 +2124,7 @@ var PartsKit = (() => {
       s += bevel(T, 0.4, trayTop, w - 0.8, trayH, 1.6, 1.6 * mm);
       const wrap = spec.d > 15 ? "plastic-blue" : spec.chemistry === "NiMH" ? "pcb-green" : "pcb-teal";
       for (let i = 0; i < spec.cells; i++) {
-        const x = wall + i * pitch + 0.4 * mm;
+        const x = wall + i * pitch + (pitch - cellW) / 2;
         const y = trayTop + wall + contact;
         const up = i % 2 === 0;
         s += rect(x - 0.2 * mm, trayTop + wall, cellW + 0.4 * mm, trayH - 2 * wall, "#000000", {
@@ -2090,11 +2133,13 @@ var PartsKit = (() => {
         });
         const springY = up ? y + spec.l * mm : trayTop + wall;
         const mx = x + cellW / 2;
-        for (let k = 0; k < 4; k++) {
+        const turns = contact < 3 * mm ? 3 : 4;
+        for (let k = 0; k < turns; k++) {
           const a = cellW * (0.19 + 0.035 * (up ? k : 3 - k));
-          const sy = springY + k * contact / 4;
-          s += line(mx + a, sy, mx - a, sy + contact / 8, T["metal-edge"], 1.4);
-          s += line(mx - a, sy + contact / 8, mx + a, sy + contact / 4, T.metal, 1.8);
+          const step = contact / turns;
+          const sy = springY + k * step;
+          s += line(mx + a, sy, mx - a, sy + step / 2, T["metal-edge"], Math.min(1.4, step * 0.4));
+          s += line(mx - a, sy + step / 2, mx + a, sy + step, T.metal, Math.min(1.8, step * 0.55));
         }
         const plateY = up ? trayTop + wall + contact - 1.2 : y + spec.l * mm + 0.2;
         s += rect(x + cellW * 0.2, plateY, cellW * 0.6, 1, T.metal, { rx: 0.3 });
@@ -2202,12 +2247,15 @@ var PartsKit = (() => {
     const top = moduleTop ? modH : (props.topPitches || 2.4) * p;
     const h = top + (rows - 1) * p + (icspNames ? p : 0) + (moduleTop ? (dual ? 5 : 4) * p : 1.4 * p);
     let s = "";
+    const nano = icspNames && rows === 15 && props.widthPitches === 7.2;
+    const inset = nano ? h - 45 * p / 2.54 : 0;
     const span = Math.round((w - 1.6 * p) / p) * p;
     const leftX = (w - span) / 2;
     const rightX = leftX + span;
     s += board({
       width: w,
-      height: h,
+      height: h - inset,
+      y: inset,
       finish: props.finish || "teal",
       holes: true,
       mark: props.mark === false ? void 0 : moduleTop ? dual ? { x: w - 1.9 * p, y: h - 3.7 * p, size: 0.7 * p } : { x: w / 2 + 1.4 * p, y: h - 3.55 * p, size: 0.7 * p } : { x: 1.5 * p, y: h - 1.25 * p, size: 0.8 * p }
@@ -2365,8 +2413,8 @@ var PartsKit = (() => {
     } else {
       s += microUsb(T, 2.5 * p, 0.2 * p, 2.6 * p, 1.5 * p, "up");
       s += indicator({
-        x: 4.05 * p,
-        y: 0.45 * p,
+        x: nano ? 3.8 * p : 4.05 * p,
+        y: nano ? 1.15 * p : 0.45 * p,
         size: 0.8 * p,
         color: "green",
         on: ind.power,
@@ -2376,8 +2424,8 @@ var PartsKit = (() => {
         label: "ON"
       });
       s += indicator({
-        x: 5 * p,
-        y: 0.45 * p,
+        x: nano ? 4.75 * p : 5 * p,
+        y: nano ? 1.15 * p : 0.45 * p,
         size: 0.8 * p,
         color: "yellow",
         on: ind.user,
@@ -3338,7 +3386,7 @@ var PartsKit = (() => {
     let s = "";
     s += board({
       width: w,
-      height: h,
+      height: rows === 15 ? 21.5 * p : h,
       finish: fin,
       holes: false,
       mark: props.mark === false ? void 0 : { x: w / 2 + 2 * p, y: h - 3.5 * p, size: 0.7 * p }
@@ -3421,7 +3469,7 @@ var PartsKit = (() => {
         label: "D2"
       });
     s += smd(T, "capacitor", 4.1 * p, 14.1 * p, false) + smd(T, "resistor", 5.2 * p, 14.1 * p, false) + smd(T, "resistor", 6.3 * p, 14.1 * p, false) + smd(T, "capacitor", 3 * p, 16.4 * p, true) + smd(T, "capacitor", 7 * p, 16.4 * p, true);
-    const by = h - 3.6 * p;
+    const by = h - (rows === 15 ? 4 : 3.6) * p;
     s += tactile(T, f, 0.8 * p, by, 1.5 * p, "EN", void 0) + tactile(T, f, w - 2.3 * p, by, 1.5 * p, "BOOT", "boot-button");
     s += microUsb(T, w / 2, h - 1.7 * p, 2.6 * p, 1.6 * p);
     if (props.label) s += text(w / 2, h - 3.9 * p + 0.4, props.label, 4.4, f.silk);
@@ -5200,24 +5248,26 @@ var PartsKit = (() => {
     const pinTop = rot ? 1.6 * p : 1 * p;
     const dy = pinTop - 1 * p;
     h = rot ? 9.2 * p : 9 * p;
+    const faceH = (digits === 4 ? 19 : 19.05) * p / 2.54;
+    const faceY = pinTop + 3 * p - faceH / 2;
     s += tag(
       "body",
       rect(
         T["board-inset"],
-        1.4 * p + dy,
+        faceY,
         w - 2 * T["board-inset"],
-        5.5 * p,
+        faceH,
         T["segment-face"],
         Object.assign({ rx: 1.2 }, edge(T, T["plastic-black-edge"]))
       )
     );
-    s += rect(T["board-inset"] + 1.5, 1.4 * p + dy + 1.5, w - 2 * T["board-inset"] - 3, 5.5 * p - 3, "none", {
+    s += rect(T["board-inset"] + 1.5, faceY + 1.5, w - 2 * T["board-inset"] - 3, faceH - 3, "none", {
       rx: 1,
       stroke: "#ffffff",
       "stroke-width": 0.5,
       "stroke-opacity": 0.1
     });
-    s += bevel(T, T["board-inset"], 1.4 * p + dy, w - 2 * T["board-inset"], 5.5 * p, 1.15, 1.2);
+    s += bevel(T, T["board-inset"], faceY, w - 2 * T["board-inset"], faceH, 1.15, 1.2);
     const clamp3 = function(v) {
       v = Number(v);
       return v > 0 ? Math.min(1, v) : 0;
@@ -5280,16 +5330,26 @@ var PartsKit = (() => {
       const row = function(x0, y, list, side) {
         list.forEach((n, i) => {
           if (!named(n)) return;
-          s += pin({
-            x: x0 + i * p,
-            y,
-            kind: "leg",
-            label: silkName(n),
-            side,
-            silk: "currentColor",
-            size: PIN_LABEL,
-            rotate: rot
-          });
+          s += rect(x0 + i * p - 1.4, y - 1.2, 2.8, 2.4, T.metal, { rx: 0.45 });
+          s += el(
+            "g",
+            {
+              stroke: T["plastic-black-edge"],
+              "stroke-width": 1.25,
+              "paint-order": "stroke",
+              "stroke-linejoin": "round"
+            },
+            pin({
+              x: x0 + i * p,
+              y,
+              kind: "leg",
+              label: silkName(n),
+              side,
+              silk: T["plastic-white"],
+              size: PIN_LABEL,
+              rotate: rot
+            })
+          );
           pins.push({ name: n, x: x0 + i * p, y });
         });
       };
@@ -5793,31 +5853,37 @@ var PartsKit = (() => {
       const outOrder = ["CLK.2", "CS.2", "DOUT", "GND.2", "V+.2"];
       const x0 = 4.5 * p;
       const at = {};
-      s += board({
-        width: w,
-        height: 20 * p,
-        y: 1 * p,
-        finish: fin,
-        holes: "top",
-        mark: { x: 1.2 * p, y: 2.6 * p, size: 0.7 * p }
-      });
+      const edgeX = (w - face) / 2;
+      const edgeY = (h - 50 * mm) / 2;
+      s += el(
+        "g",
+        { transform: `translate(${r2(edgeX)} 0)` },
+        board({
+          width: face,
+          height: 50 * mm,
+          y: edgeY,
+          finish: fin,
+          holes: "top",
+          mark: { x: 1.2 * p, y: 2.6 * p, size: 0.7 * p }
+        })
+      );
       inOrder.forEach((n, i) => {
         const x = x0 + i * p;
         s += tag(
           "leg",
-          rect(x - 1.45, 0, 2.9, 1 * p, T["lead-edge"], { rx: 0.6 }) + rect(x - 0.95, 0, 1.9, 1 * p, T.lead, { rx: 0.5 })
+          rect(x - 1.45, 0, 2.9, edgeY, T["lead-edge"], { rx: 0.6 }) + rect(x - 0.95, 0, 1.9, edgeY, T.lead, { rx: 0.5 })
         );
         s += pin({ x, y: 1 * p, kind: "leg", label: n, side: "below", rotate: true, silk: f.silk, size: PIN_LABEL });
         s += tag(
           "leg",
-          rect(x - 1.45, 21 * p, 2.9, 1 * p, T["lead-edge"], { rx: 0.6 }) + rect(x - 0.95, 21 * p, 1.9, 1 * p, T.lead, { rx: 0.5 })
+          rect(x - 1.45, h - edgeY, 2.9, edgeY, T["lead-edge"], { rx: 0.6 }) + rect(x - 0.95, h - edgeY, 1.9, edgeY, T.lead, { rx: 0.5 })
         );
         s += text(x, 20.65 * p, outOrder[i].replace(".2", ""), PIN_LABEL, f.silk);
         at[n] = { x, y: 1 * p };
         at[outOrder[i]] = { x, y: 21 * p };
       });
       s += dipOnBoard(T, 0.5 * p, 5.6 * p, 12, "MAX7219");
-      s += wells(0.2 * p, 20 * p - face, 0);
+      s += wells(edgeX, 20 * p - face, 0);
       ["V+", "GND", "DIN", "CS", "CLK", "V+.2", "GND.2", "DOUT", "CS.2", "CLK.2"].forEach((n) => {
         pins.push({ name: n, x: at[n].x, y: at[n].y });
       });
@@ -6326,14 +6392,14 @@ var PartsKit = (() => {
     for (let i = 0; i < n; i++) pins.push({ name: `A${i + 1}`, x: (i + 1) * p, y: 1 * p });
     for (let j = 0; j < n; j++) pins.push({ name: `K${j + 1}`, x: (j + 1) * p, y: 4 * p });
     const bx0 = 0.5 * p;
-    const by0 = 0.8 * p;
+    const bh = 10.2 * p / 2.54;
+    const by0 = cy - bh / 2;
     const bw = 10 * p;
-    const bh = 3.4 * p;
     for (let q = 0; q < n; q++) {
       const lx = (q + 1) * p;
       [
-        [0.45 * p, by0],
-        [by0 + bh, 4.55 * p]
+        [0.15 * p, by0],
+        [by0 + bh, 4.85 * p]
       ].forEach((seg) => {
         s += tag(
           "leg",
@@ -7171,12 +7237,20 @@ var PartsKit = (() => {
     );
     return art(w, h, `Eight-channel logic analyzer, ${(WORD[state2] || "STOP").toLowerCase()}`, s, pins);
   }
+  function meterGeometry(frame) {
+    const pitch = tokens().pitch;
+    const legacy = frame === "legacy";
+    const p = legacy ? pitch : 1.5 * pitch;
+    const w = legacy ? 14 * pitch : 2 * r2(27.5 * pitch / 2.54);
+    const h = legacy ? 25 * pitch : 2 * r2(54.5 * pitch / 2.54);
+    const jy = r2(h - 4 * p);
+    return { w, h, p, jy, jacks: { mA: w / 2 - 4 * p, COM: w / 2, V: w / 2 + 4 * p } };
+  }
   function multimeter(props) {
     props = props || {};
     const T = tokens();
-    const p = T.pitch;
-    const w = METER.w * p;
-    const h = METER.h * p;
+    const { w, h, p, jy, jacks } = meterGeometry(props.frame);
+    const scale = p / T.pitch;
     const redJack = props.redJack === "mA" ? "mA" : "V";
     const mode2 = props.mode === "current" ? "current" : "voltage";
     const unit3 = props.unit || (mode2 === "current" ? "mA" : "V");
@@ -7217,13 +7291,13 @@ var PartsKit = (() => {
     const ink = T["lcd-ink"];
     const base = gy + gh - 0.6 * p;
     const right = gx + gw - 0.3 * p;
-    const lcd = text(gx + 0.3 * p, gy + p, "DC", 5, ink, { "text-anchor": "start", "font-weight": 700 }) + text(right, gy + p, "AUTO", 5, ink, { "text-anchor": "end", "font-weight": 700 }) + text(right - textWidth(unit3.length, 10) - 2.4, base, reading, 18, ink, {
+    const lcd = text(gx + 0.3 * p, gy + p, "DC", 5 * scale, ink, { "text-anchor": "start", "font-weight": 700 }) + text(right, gy + p, "AUTO", 5 * scale, ink, { "text-anchor": "end", "font-weight": 700 }) + text(right - textWidth(unit3.length, 10 * scale) - 2.4 * scale, base, reading, 18 * scale, ink, {
       "text-anchor": "end",
       "font-weight": 600
-    }) + text(right, base, unit3, 10, ink, { "text-anchor": "end", "font-weight": 700 });
+    }) + text(right, base, unit3, 10 * scale, ink, { "text-anchor": "end", "font-weight": 700 });
     s += el("g", { "data-reading": given, "data-unit": unit3, "data-mode": mode2 }, lcd);
     const cx = w / 2;
-    const cy = 12.6 * p;
+    const cy = (props.frame === "legacy" ? 12.6 : 14.3) * p;
     const angle = mode2 === "current" ? 45 : -45;
     const grip = circle(cx, cy, 2.78 * p, T["plastic-black-edge"], edge(T, T["lead-edge"], 0.75)) + circle(cx, cy, 2.48 * p, T["plastic-black"], edge(T, T["plastic-grey"], 0.9)) + circle(cx, cy, 2.4 * p, sheen("lens"), { "fill-opacity": 0.25 }) + rect(cx - 0.66 * p, cy - 2.49 * p, 1.32 * p, 5.04 * p, T["plastic-grey"], {
       rx: 3,
@@ -7254,41 +7328,39 @@ var PartsKit = (() => {
       const lx = cx + 4.6 * p * Math.sin(rad);
       const ly = cy - 4.6 * p * Math.cos(rad);
       s += tick(3.4 * p, 3.9 * p);
-      s += text(lx - 3, ly, name, 7, white, { "font-weight": 700 }) + dc(lx - 3 + textWidth(name.length, 7) / 2 + 1, ly);
+      s += text(lx - 3, ly, name, 7 * scale, white, { "font-weight": 700 }) + dc(lx - 3 + textWidth(name.length, 7 * scale) / 2 + 1, ly);
     }
     const pins = [];
-    const jy = METER.jackRow * p;
+    const plug = { ...T, pitch: p };
     for (const [x, name, ring, rating] of [
-      [METER.jacks.mA * p, "mA", T["plastic-red"], "400mA MAX"],
-      [METER.jacks.COM * p, "COM", T["plastic-black"], ""],
-      [METER.jacks.V * p, "V", T["plastic-red"], "600V MAX"]
+      [jacks.mA, "mA", T["plastic-red"], "400mA MAX"],
+      [jacks.COM, "COM", T["plastic-black"], ""],
+      [jacks.V, "V", T["plastic-red"], "600V MAX"]
     ]) {
       s += tag(
         "socket",
         circle(x, jy, 1.55 * p, T.cavity, edge(T, T["plastic-grey"], 0.95)) + circle(x, jy, 1.3 * p, ring, edge(T, T["plastic-grey-edge"])) + circle(x, jy, 0.8 * p, T.cavity) + circle(x, jy, 0.45 * p, T.metal, edge(T, T["metal-edge"], T["stroke-fine"])) + circle(x, jy, 0.22 * p, T.cavity),
         { "data-jack": name, "data-hook": `jack-${name}` }
       );
-      s += text(x, jy - 1.9 * p, name, 6, white, { "font-weight": 700 });
-      if (rating) s += text(x, jy + 2.4 * p, rating, 4.5, white);
+      s += text(x, jy - 1.9 * p, name, 6 * scale, white, { "font-weight": 700 });
+      if (rating) s += text(x, jy + 2.4 * p, rating, 4.5 * scale, white);
       pins.push({ name, x, y: jy });
     }
-    s += meterPlug(T, METER.jacks.COM * p, jy, "black", "COM") + meterPlug(T, METER.jacks[redJack] * p, jy, "red", redJack);
+    s += meterPlug(plug, jacks.COM, jy, "black", "COM") + meterPlug(plug, jacks[redJack], jy, "red", redJack);
     const label = `Multimeter on ${mode2 === "current" ? "milliamps" : "volts"}, red lead in ${redJack}, ${given ? `reading ${given} ${unit3}` : "no reading"}`;
     return art(w, h, label, s, pins);
   }
-  function multimeterLeadRests() {
+  function multimeterLeadRests(frame) {
     const p = tokens().pitch;
-    return {
-      black: { x: r2(-1.5 * p), y: r2(26.6 * p), angle: 180 },
-      red: { x: r2(15.5 * p), y: r2(26.6 * p), angle: 0 }
-    };
+    const { w, h } = meterGeometry(frame);
+    const y = r2(h + 1.6 * p);
+    return { black: { x: r2(w / 2 - 8.5 * p), y, angle: 180 }, red: { x: r2(w / 2 + 8.5 * p), y, angle: 0 } };
   }
-  function multimeterLeadVia(jack, tip) {
+  function multimeterLeadVia(jack, tip, frame) {
     const p = tokens().pitch;
-    const w = METER.w * p;
-    const h = METER.h * p;
+    const { w, h, jy } = meterGeometry(frame);
     const t = { x: Number(tip && tip.x) || 0, y: Number(tip && tip.y) || 0 };
-    if (t.y >= METER.jackRow * p) return [];
+    if (t.y >= jy) return [];
     const side = t.x < w / 2 ? -1.4 * p : w + 1.4 * p;
     const out = [{ x: r2(side), y: r2(h + 0.8 * p) }];
     if (t.y < 0 && t.x > -1.4 * p && t.x < w + 1.4 * p) out.push({ x: r2(side), y: r2(-1.4 * p) });
@@ -8316,13 +8388,12 @@ var PartsKit = (() => {
       ...["VCC", "GND", "A", "B", "C", "D", "COM"].map((name) => at.get(name))
     ]);
   }
-  var METER, RAIL_JUMPER;
+  var RAIL_JUMPER;
   var init_modules = __esm({
     "src/modules.js"() {
       init_core();
       init_pieces();
       init_leads();
-      METER = { w: 14, h: 25, jackRow: 21, jacks: { mA: 3, COM: 7, V: 11 } };
       RAIL_JUMPER = { 5: 0, 3.3: 1, off: null };
     }
   });
@@ -9642,7 +9713,7 @@ var PartsKit = (() => {
     const p = T.pitch;
     const fin = props.finish || "red";
     const f = finish(T, fin);
-    const w = 12 * p;
+    const w = (props.frame === "legacy" ? 12 : 12.5) * p;
     const h = 9.5 * p;
     let s = "";
     const names = props.pins || ["VCC", "DT", "SCK", "GND"];
@@ -9656,11 +9727,12 @@ var PartsKit = (() => {
     ].forEach((c) => {
       s += hole(T, c[0], c[1], T["mount-hole-radius"]);
     });
+    const inset = (w - 10 * p) / 2;
     const left = padRow(
       T,
       fin,
       f,
-      { x: 1 * p, y: 2 * p, axis: "y", labels: cells, kind: "pad", side: "right", silk: f.silk, size: PIN_LABEL },
+      { x: inset, y: 2 * p, axis: "y", labels: cells, kind: "pad", side: "right", silk: f.silk, size: PIN_LABEL },
       1
     );
     const right = padRow(
@@ -9668,7 +9740,7 @@ var PartsKit = (() => {
       fin,
       f,
       {
-        x: w - 1 * p,
+        x: w - inset,
         y: 2 * p,
         axis: "y",
         labels: ["VDD"].concat(names),
@@ -15360,7 +15432,7 @@ var PartsKit = (() => {
       } else if (tagName === "text") {
         const txt = inner.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"');
         const fs = num2(attrs2, "font-size", 4);
-        const tw = textWidth(txt.length, fs);
+        const tw = num2(attrs2, "textLength", textWidth(txt.length, fs));
         const tx = num2(attrs2, "x", 0);
         const ty = num2(attrs2, "y", 0);
         const anchor = attr(attrs2, "text-anchor") || "middle";

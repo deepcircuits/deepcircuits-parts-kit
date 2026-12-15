@@ -324,24 +324,26 @@ export function sevenSegment(props) {
   const pinTop = rot ? 1.6 * p : 1.0 * p;
   const dy = pinTop - 1.0 * p;
   h = rot ? 9.2 * p : 9 * p;
+  const faceH = ((digits === 4 ? 19 : 19.05) * p) / 2.54;
+  const faceY = pinTop + 3 * p - faceH / 2;
   s += tag(
     'body',
     rect(
       T['board-inset'],
-      1.4 * p + dy,
+      faceY,
       w - 2 * T['board-inset'],
-      5.5 * p,
+      faceH,
       T['segment-face'],
       Object.assign({ rx: 1.2 }, edge(T, T['plastic-black-edge'])),
     ),
   );
-  s += rect(T['board-inset'] + 1.5, 1.4 * p + dy + 1.5, w - 2 * T['board-inset'] - 3, 5.5 * p - 3, 'none', {
+  s += rect(T['board-inset'] + 1.5, faceY + 1.5, w - 2 * T['board-inset'] - 3, faceH - 3, 'none', {
     rx: 1,
     stroke: '#ffffff',
     'stroke-width': 0.5,
     'stroke-opacity': 0.1,
   });
-  s += bevel(T, T['board-inset'], 1.4 * p + dy, w - 2 * T['board-inset'], 5.5 * p, 1.15, 1.2);
+  s += bevel(T, T['board-inset'], faceY, w - 2 * T['board-inset'], faceH, 1.15, 1.2);
   // A lit segment lays its colour over the unlit one, shaded when dim and burning white down its middle as it brightens
   // (shine), so a dimly driven segment still shows and each level reads apart.
   const clamp = function (v) {
@@ -422,16 +424,28 @@ export function sevenSegment(props) {
     const row = function (x0, y, list, side) {
       list.forEach((n, i) => {
         if (!named(n)) return;
-        s += pin({
-          x: x0 + i * p,
-          y,
-          kind: 'leg',
-          label: silkName(n),
-          side,
-          silk: 'currentColor',
-          size: PIN_LABEL,
-          rotate: rot,
-        });
+        s += rect(x0 + i * p - 1.4, y - 1.2, 2.8, 2.4, T.metal, { rx: 0.45 });
+        // The terminal names straddle the case rim. Give them a narrow
+        // contrasting keyline so they also read on a dark breadboard.
+        s += el(
+          'g',
+          {
+            stroke: T['plastic-black-edge'],
+            'stroke-width': 1.25,
+            'paint-order': 'stroke',
+            'stroke-linejoin': 'round',
+          },
+          pin({
+            x: x0 + i * p,
+            y,
+            kind: 'leg',
+            label: silkName(n),
+            side,
+            silk: T['plastic-white'],
+            size: PIN_LABEL,
+            rotate: rot,
+          }),
+        );
         pins.push({ name: n, x: x0 + i * p, y });
       });
     };
@@ -1030,7 +1044,7 @@ export function max7219Matrix(props) {
     return tag('body', g);
   };
   if (chain === 1) {
-    // The single module from its photograph: a green board 33 x 51 mm with the MAX7219 in a DIP-24 above the face,
+    // The single module from its photograph: a green board 32 x 50 mm with the MAX7219 in a DIP-24 above the face,
     // the five-pin input header standing out of the top edge (CLK, CS, DIN, GND, V+) and the output pins out of the bottom.
     fin = 'green';
     f = finish(T, fin);
@@ -1041,33 +1055,38 @@ export function max7219Matrix(props) {
     const outOrder = ['CLK.2', 'CS.2', 'DOUT', 'GND.2', 'V+.2'];
     const x0 = 4.5 * p;
     const at = {};
-    s += board({
-      width: w,
-      height: 20 * p,
-      y: 1 * p,
-      finish: fin,
-      holes: 'top',
-      mark: { x: 1.2 * p, y: 2.6 * p, size: 0.7 * p },
-    });
+    const edgeX = (w - face) / 2;
+    const edgeY = (h - 50 * mm) / 2;
+    s += el(
+      'g',
+      { transform: `translate(${r2(edgeX)} 0)` },
+      board({
+        width: face,
+        height: 50 * mm,
+        y: edgeY,
+        finish: fin,
+        holes: 'top',
+        mark: { x: 1.2 * p, y: 2.6 * p, size: 0.7 * p },
+      }),
+    );
     inOrder.forEach((n, i) => {
       const x = x0 + i * p;
       s += tag(
         'leg',
-        rect(x - 1.45, 0, 2.9, 1.0 * p, T['lead-edge'], { rx: 0.6 }) +
-          rect(x - 0.95, 0, 1.9, 1.0 * p, T.lead, { rx: 0.5 }),
+        rect(x - 1.45, 0, 2.9, edgeY, T['lead-edge'], { rx: 0.6 }) + rect(x - 0.95, 0, 1.9, edgeY, T.lead, { rx: 0.5 }),
       );
       s += pin({ x, y: 1.0 * p, kind: 'leg', label: n, side: 'below', rotate: true, silk: f.silk, size: PIN_LABEL });
       s += tag(
         'leg',
-        rect(x - 1.45, 21 * p, 2.9, 1.0 * p, T['lead-edge'], { rx: 0.6 }) +
-          rect(x - 0.95, 21 * p, 1.9, 1.0 * p, T.lead, { rx: 0.5 }),
+        rect(x - 1.45, h - edgeY, 2.9, edgeY, T['lead-edge'], { rx: 0.6 }) +
+          rect(x - 0.95, h - edgeY, 1.9, edgeY, T.lead, { rx: 0.5 }),
       );
       s += text(x, 20.65 * p, outOrder[i].replace('.2', ''), PIN_LABEL, f.silk);
       at[n] = { x, y: 1.0 * p };
       at[outOrder[i]] = { x, y: 21 * p };
     });
     s += dipOnBoard(T, 0.5 * p, 5.6 * p, 12, 'MAX7219');
-    s += wells(0.2 * p, 20 * p - face, 0);
+    s += wells(edgeX, 20 * p - face, 0);
     ['V+', 'GND', 'DIN', 'CS', 'CLK', 'V+.2', 'GND.2', 'DOUT', 'CS.2', 'CLK.2'].forEach(n => {
       pins.push({ name: n, x: at[n].x, y: at[n].y });
     });

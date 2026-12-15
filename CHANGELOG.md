@@ -2,6 +2,12 @@
 
 Every change that a user of the package would notice is recorded here, newest first.
 
+## 0.3.0-rc.0 — local release candidate
+
+- Resized AA and 18650 trays, the pocket meter, HX711, classic Nano and 30-pin ESP32, the single MAX7219 module, LED bar graph, seven-segment packages and narrow DIP bodies. The default four-AA tray measures 63 × 58 mm plus 3.81 mm of exposed leads.
+- SOIC and TSSOP drawings show the package leads at their own pitch on carriers. Wires still connect to the same 2.54 mm contacts.
+- Existing layouts can pass `frame: 'legacy'` to `batteryHolder`, `hx711Board` and `multimeter`. Pass the same frame to the meter's probe helpers. The standard 9 V battery remains the default in the kit.
+
 ## 0.2.0 — 2026-12-15
 
 - Added 39 parts, bringing the catalog to 183. New parts include LM358 and LM393 DIP packages, logic and memory chips, motor drivers, panel controls, connectors, film and tantalum capacitors, sensors, a 9 V snap battery and analog symbols. The cartridge fuse has intact and open states.

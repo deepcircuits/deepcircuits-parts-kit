@@ -999,7 +999,9 @@ export function batteryHolder(props) {
   const voltage = Number.isFinite(props.voltage) ? props.voltage : spec.voltage;
   const rating = `${spec.label}  ${voltage}V`;
   const coin = spec.cells === 1;
-  const trayTop = 3 * p;
+  // Saved layouts rotate about the old frame center. Keep its size on request.
+  const legacy = props.frame === 'legacy';
+  const trayTop = !coin && !legacy ? 1.5 * p : 3 * p;
   let s = '';
   let w;
   let h;
@@ -1045,11 +1047,21 @@ export function batteryHolder(props) {
     );
   } else {
     const wall = 1.6 * mm;
-    const pitch = (spec.d + 0.8) * mm;
+    // The plastic shell includes the contacts. Preserve the cell dimensions, then
+    // distribute the remaining clearance between the wells and spring contacts.
+    const aa = spec.d === 14.5;
+    const oldWidth = spec.cells * (spec.d + 0.8) + 3.2;
+    const oldHeight = spec.l + 11.2;
+    const [width, length] = legacy
+      ? [oldWidth, oldHeight]
+      : aa
+        ? { 2: [32.9, 59.5], 4: [63, 58], 6: [93, 58] }[spec.cells]
+        : [41, 76.12];
+    w = width * mm;
+    const trayH = length * mm;
+    const pitch = (w - 2 * wall) / spec.cells;
     const cellW = spec.d * mm;
-    const contact = 4 * mm;
-    w = spec.cells * pitch + 2 * wall;
-    const trayH = spec.l * mm + 2 * contact + 2 * wall;
+    const contact = (trayH - 2 * wall - spec.l * mm) / 2;
     h = trayTop + trayH;
     s += tag(
       'body',
@@ -1065,7 +1077,7 @@ export function batteryHolder(props) {
     s += bevel(T, 0.4, trayTop, w - 0.8, trayH, 1.6, 1.6 * mm);
     const wrap = spec.d > 15 ? 'plastic-blue' : spec.chemistry === 'NiMH' ? 'pcb-green' : 'pcb-teal';
     for (let i = 0; i < spec.cells; i++) {
-      const x = wall + i * pitch + 0.4 * mm;
+      const x = wall + i * pitch + (pitch - cellW) / 2;
       const y = trayTop + wall + contact;
       // Series: the cells alternate, so the first cell's + and the last cell's - meet the leads at the top.
       const up = i % 2 === 0;
@@ -1077,11 +1089,13 @@ export function batteryHolder(props) {
       const springY = up ? y + spec.l * mm : trayTop + wall;
       const mx = x + cellW / 2;
       // Show the return side of each spring behind the bright front coil.
-      for (let k = 0; k < 4; k++) {
+      const turns = contact < 3 * mm ? 3 : 4;
+      for (let k = 0; k < turns; k++) {
         const a = cellW * (0.19 + 0.035 * (up ? k : 3 - k));
-        const sy = springY + (k * contact) / 4;
-        s += line(mx + a, sy, mx - a, sy + contact / 8, T['metal-edge'], 1.4);
-        s += line(mx - a, sy + contact / 8, mx + a, sy + contact / 4, T.metal, 1.8);
+        const step = contact / turns;
+        const sy = springY + k * step;
+        s += line(mx + a, sy, mx - a, sy + step / 2, T['metal-edge'], Math.min(1.4, step * 0.4));
+        s += line(mx - a, sy + step / 2, mx + a, sy + step, T.metal, Math.min(1.8, step * 0.55));
       }
       const plateY = up ? trayTop + wall + contact - 1.2 : y + spec.l * mm + 0.2;
       s += rect(x + cellW * 0.2, plateY, cellW * 0.6, 1.0, T.metal, { rx: 0.3 });

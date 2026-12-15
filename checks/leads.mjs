@@ -86,9 +86,8 @@ if (/NaN|Infinity/.test(probeTip({}).svg + leadCable({}).d)) fail('probeTip and 
 }
 
 // 5. The rest places.
-const W = 14 * P;
-const H = 25 * P;
-const COM = 7 * P;
+const {width: W, height: H} = multimeter();
+const COM = W / 2;
 const rests = multimeterLeadRests();
 const restBox = {};
 for (const color of ['black', 'red']) {
@@ -102,12 +101,12 @@ for (const color of ['black', 'red']) {
 if (restBox.black.x1 > restBox.red.x0 && restBox.red.x1 > restBox.black.x0) fail('the two rest places overlap');
 
 // 6. The route round the meter.
-const LCD = { x0: 1.8 * P, y0: 1.8 * P, x1: W - 1.8 * P, y1: 7.2 * P };
+const LCD = { x0: 2.7 * P, y0: 2.7 * P, x1: W - 2.7 * P, y1: 10.8 * P };
 const onLcd = q => q.x > LCD.x0 && q.x < LCD.x1 && q.y > LCD.y0 && q.y < LCD.y1;
 const pins = Object.fromEntries(multimeter().pins.map(q => [q.name, q]));
 for (const jack of ['mA', 'COM', 'V']) {
-  if (multimeterLeadVia(jack, { x: 60, y: 21 * P }).length) fail(`${jack}: a tip on the jack row gets a route`);
-  if (multimeterLeadVia(jack, { x: -200, y: 400 }).length) fail(`${jack}: a tip below the meter gets a route`);
+  if (multimeterLeadVia(jack, { x: 60, y: pins[jack].y }).length) fail(`${jack}: a tip on the jack row gets a route`);
+  if (multimeterLeadVia(jack, { x: -200, y: H + P }).length) fail(`${jack}: a tip below the meter gets a route`);
   const left = multimeterLeadVia(jack, { x: -100, y: 50 });
   const right = multimeterLeadVia(jack, { x: 400, y: 50 });
   if (left.length !== 1 || !(left[0].x < 0)) fail(`${jack}: a tip up on the left routes ${JSON.stringify(left)}`);
@@ -116,7 +115,7 @@ for (const jack of ['mA', 'COM', 'V']) {
   if (over.length !== 2 || !over.every(q => q.x < 0)) fail(`${jack}: a tip over the meter's left half routes ${JSON.stringify(over)}`);
   // Tips all round the meter above its jacks: no cable crosses the display.
   for (let x = -40 * P; x <= 54 * P; x += 2 * P)
-    for (let y = -40 * P; y < 21 * P; y += 2 * P) {
+    for (let y = -40 * P; y < pins[jack].y; y += 2 * P) {
       if (x > -1.6 * P && x < W + 1.6 * P && y > -1.6 * P) continue; // on the meter itself
       const tip = { x, y };
       const lead = testLead({ color: 'red', plug: pins[jack], tip, via: multimeterLeadVia(jack, tip) });
@@ -130,7 +129,13 @@ for (const jack of ['mA', 'COM', 'V']) {
 
 // 7. The pins.
 for (const redJack of [undefined, 'V', 'mA']) {
-  const got = JSON.stringify(multimeter({ redJack }).pins);
+  const standard = multimeter({ redJack }).pins;
+  if (JSON.stringify(standard) !== JSON.stringify([
+    { name: 'mA', x: 46.34, y: 354.36 },
+    { name: 'COM', x: 103.94, y: 354.36 },
+    { name: 'V', x: 161.54, y: 354.36 },
+  ])) fail(`redJack ${redJack}: standard pins ${JSON.stringify(standard)}`);
+  const got = JSON.stringify(multimeter({ redJack, frame: 'legacy' }).pins);
   const want = JSON.stringify([
     { name: 'mA', x: 28.8, y: 201.6 },
     { name: 'COM', x: 67.2, y: 201.6 },

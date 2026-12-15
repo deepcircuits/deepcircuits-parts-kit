@@ -22,7 +22,7 @@ To explore offline, open `index.html` in a local copy of this repository. Search
 
 The Parts Kit is the artwork of [DeepCircuits](https://deepcircuits.io), the circuit simulator, published on its own so any editor, simulator, tutorial or diagram can use it.
 
-- **Real-world scale.** Every part is drawn to physical size and every pin sits on a 0.1-inch (2.54 mm) breadboard grid, so parts line up on a breadboard and wires snap to their legs.
+- **Real-world scale.** Physical parts share one scale based on the 0.1-inch (2.54 mm) breadboard grid. Board outlines, leads and connectors can extend beyond the pin grid. Small surface-mount chips sit on carriers so their contacts can snap to breadboard holes.
 - **Live state.** LEDs light, screens show text, servos turn and buttons press.
 - **Typed options.** A typo such as `angel` fails in TypeScript and names the right option at run time.
 - **No dependencies.** Plain functions that return SVG strings, anywhere JavaScript runs.

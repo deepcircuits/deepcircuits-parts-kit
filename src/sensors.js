@@ -1684,7 +1684,7 @@ export function hx711Board(props) {
   const p = T.pitch;
   const fin = props.finish || 'red';
   const f = finish(T, fin);
-  const w = 12 * p;
+  const w = (props.frame === 'legacy' ? 12 : 12.5) * p;
   const h = 9.5 * p;
   let s = '';
   const names = props.pins || ['VCC', 'DT', 'SCK', 'GND'];
@@ -1698,11 +1698,12 @@ export function hx711Board(props) {
   ].forEach(c => {
     s += hole(T, c[0], c[1], T['mount-hole-radius']);
   });
+  const inset = (w - 10 * p) / 2;
   const left = padRow(
     T,
     fin,
     f,
-    { x: 1.0 * p, y: 2.0 * p, axis: 'y', labels: cells, kind: 'pad', side: 'right', silk: f.silk, size: PIN_LABEL },
+    { x: inset, y: 2.0 * p, axis: 'y', labels: cells, kind: 'pad', side: 'right', silk: f.silk, size: PIN_LABEL },
     1,
   );
   const right = padRow(
@@ -1710,7 +1711,7 @@ export function hx711Board(props) {
     fin,
     f,
     {
-      x: w - 1.0 * p,
+      x: w - inset,
       y: 2.0 * p,
       axis: 'y',
       labels: ['VDD'].concat(names),
