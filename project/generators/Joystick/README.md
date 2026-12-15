@@ -4,3 +4,4 @@ The KY-023 analog joystick module as photographed: a `pcb-black` board 34 × 26 
 
 - The stick is `<g data-hook="stick">` with `data-x` and `data-y`, the thumb pad translated by up to 0.7 pitch each way; the skirt, `data-hook="boot"`, follows a third of the way. The pad is `data-hook="cap"` with `data-pressed`. The host drags the stick and presses the cap.
 - `pins` renames the pins and, unless `labels` is given, the print beside them.
+- Pressing the cap exposes more of the dark rim around the pad. The tilt and press can be set together.

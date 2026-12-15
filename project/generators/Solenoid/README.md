@@ -5,3 +5,4 @@ The open-frame push-pull solenoid (JF-0530B class) from its side: the 27 × 14 m
 - The plunger is `data-hook="plunger"` with `data-position`: 0 with the spring holding it out, 1 pulled in. The host sets it from the solved armature travel, and the spring closes up as it goes in.
 - `volts` is the coil rating printed on the tape, 12 by default.
 - `pins` renames the two leads.
+- The spring passes behind and in front of the plunger. The five turns compress as `position` approaches 1.

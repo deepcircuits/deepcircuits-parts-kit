@@ -1,5 +1,5 @@
 /** Breadboards: full, half and mini. */
-import { PIN_LABEL, art, bevel, circle, edge, path, r2, rect, tag, text, tokens } from './core.js';
+import { PIN_LABEL, art, bevel, circle, edge, el, path, r2, rect, tag, text, tokens } from './core.js';
 import { BREADBOARD_COLORS, BREADBOARD_PAINT, breadboardColor } from './breadboardColors.js';
 
 export { BREADBOARD_COLORS, breadboardColor };
@@ -23,7 +23,7 @@ export function breadboardPaint(value, T) {
  * stripes between holes 25 and 26, as on boards whose rails are cut in
  * half, and `occupied` rings the holes in use, given as their centres
  * ({ x, y }). No pins: a host names the holes itself. The
- * holes of a block are one path, so a full board stays small.
+ * holes and their recessed rims are batched by block.
  */
 export function breadboard(props) {
   props = props || {};
@@ -42,7 +42,8 @@ export function breadboard(props) {
   const letters = 'abcdefghij';
   let s = '';
   const c = breadboardPaint(props.color, T);
-  const font = { 'font-family': 'ui-sans-serif,sans-serif' };
+  const font = { 'font-family': 'ui-sans-serif,sans-serif', 'font-weight': 600 };
+  const printSize = PIN_LABEL + 1.5;
   for (let i = 0; i < 10; i++) rowY[letters[i]] = (a + i + (i >= 5 ? 2 : 0)) * p;
   const bottom = rails ? rowY.j + 4 * p + p : rowY.j + 2.5 * p;
   const w = (cols - 1) * p + 4 * p;
@@ -58,44 +59,57 @@ export function breadboard(props) {
   const by = (h - bh) / 2;
   s += tag('body', rect(bx, by, bw, bh, c.body, Object.assign({ rx: 3 }, edge(T, c.edge))));
   s += bevel(T, bx, by, bw, bh, 2.6, 3);
-  // Holes: a 3px square on each centre, the centres of a block drawn as one path.
-  const holes = function (centres) {
-    return path(
-      centres
-        .map(q => {
-          return `M${r2(q[0] - 1.5)} ${r2(q[1] - 1.5)}h3v3h-3z`;
-        })
-        .join(''),
-      c.hole,
+  // Each horizontal subpath starts a fresh dash cycle for the bevels
+  // and contacts. Power rails restart after each group of five.
+  const holes = function (rows) {
+    // Keep the 3 px openings explicit so hosts can check their centres
+    // against the electrical layout independently of the paint.
+    let openings = '';
+    for (const [left, top, count] of rows)
+      for (let i = 0; i < count; i++) openings += `M${r2(left + i * p - 1.5)} ${r2(top - 1.5)}h3v3h-3z`;
+    const face = (x, y, width, height, stroke, extra) => {
+      const d = rows
+        .map(([left, top, count]) => `M${r2(left + x)} ${r2(top + y)}h${r2((count - 1) * p + width)}`)
+        .join('');
+      return path(d, 'none', {
+        stroke,
+        'stroke-width': height,
+        'stroke-dasharray': `${width} ${r2(p - width)}`,
+        ...extra,
+      });
+    };
+    return (
+      face(-2.35, 0, 4.7, 4.7, '#000000', { 'stroke-opacity': T['opacity-shade'] }) +
+      face(-2.35, 1.925, 4.7, 0.85, '#ffffff', { 'stroke-opacity': T['opacity-light'] }) +
+      face(1.5, -0.425, 0.85, 3.85, '#ffffff', { 'stroke-opacity': T['opacity-light'] }) +
+      path(openings, c.hole) +
+      face(-1.45, 0, 2.9, 1.25, T.lead, { 'stroke-dasharray': `0.65 1.6 0.65 ${r2(p - 2.9)}` })
     );
   };
-  const strip = function (first) {
-    const q = [];
-    for (let k = 1; k <= cols; k++) for (let r = 0; r < 5; r++) q.push([colX(k), rowY[letters[first + r]]]);
-    return holes(q);
-  };
+  const strip = first => holes(Array.from({ length: 5 }, (_, i) => [colX(1), rowY[letters[first + i]], cols]));
   // The strips in two blocks, the channel between them.
-  s += rect(
-    bx + 0.6 * p - T['board-inset'],
-    rowY.e + 0.85 * p,
-    bw - 1.2 * p + 2 * T['board-inset'],
-    1.3 * p,
-    '#000000',
-    { rx: 2, 'fill-opacity': 0.12 },
-  );
+  const channelX = bx + 0.6 * p - T['board-inset'];
+  const channelY = rowY.e + 0.85 * p;
+  const channelW = w - 2 * channelX;
+  const channelH = 1.3 * p;
+  s += rect(channelX, channelY, channelW, channelH, '#000000', { rx: 2, 'fill-opacity': 0.09 });
+  s += rect(channelX, channelY, channelW, 1.8, '#000000', { rx: 0.8, 'fill-opacity': T['opacity-shade'] });
+  s += rect(channelX, channelY + channelH - 1.5, channelW, 1.5, '#ffffff', {
+    rx: 0.7,
+    'fill-opacity': T['opacity-light'],
+  });
   s += strip(0) + strip(5);
   const letterX = rails ? 0.9 * p : bx + 1.2 * mm;
+  let labels = '';
   for (let i = 0; i < 10; i++) {
-    const y = rowY[letters[i]] + 1.4;
-    s +=
-      text(letterX, y, letters[i], PIN_LABEL, c.print, font) +
-      text(w - letterX, y, letters[i], PIN_LABEL, c.print, font);
+    const y = rowY[letters[i]] + 1.9;
+    labels += el('text', { x: letterX, y }, letters[i]) + el('text', { x: w - letterX, y }, letters[i]);
   }
   for (let k = 1; k <= cols; k++)
-    if (k === 1 || k % 5 === 0)
-      s +=
-        text(colX(k), rowY.a - 0.55 * p, String(k), PIN_LABEL, c.print, font) +
-        text(colX(k), rowY.j + 0.85 * p, String(k), PIN_LABEL, c.print, font);
+    if (k === 1 || k % 5 === 0 || k === cols)
+      labels +=
+        el('text', { x: colX(k), y: rowY.a - 0.57 * p }, k) + el('text', { x: colX(k), y: rowY.j + 0.81 * p }, k);
+  s += el('g', { ...font, 'font-size': printSize, fill: c.print, 'text-anchor': 'middle' }, labels);
   if (rails) {
     const railRows = { tp: p, tn: 2 * p, bp: rowY.j + 3 * p, bn: rowY.j + 4 * p };
     const railX = function (n) {
@@ -122,7 +136,7 @@ export function breadboard(props) {
       s +=
         text(x0 - 1.2 * p, lineY + 1.5, plus ? '+' : '-', 5, ink, { 'font-weight': 700 }) +
         text(x1 + 1.2 * p, lineY + 1.5, plus ? '+' : '-', 5, ink, { 'font-weight': 700 });
-      for (let n = 1; n <= railHoles; n++) q.push([railX(n), y]);
+      for (let n = 1; n <= railHoles; n += 5) q.push([railX(n), y, 5]);
     });
     s += holes(q);
   }

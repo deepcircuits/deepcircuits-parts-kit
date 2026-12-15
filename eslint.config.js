@@ -24,6 +24,7 @@ const ARTWORK_MODULES = [
 export default [
   { ignores: ['node_modules/', 'project/', 'index.html', 'src/tokens.js'] },
   js.configs.recommended,
+  { files: ['gallery/*.js'], languageOptions: { sourceType: 'script', globals: browser } },
   {
     files: ['src/**/*.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...browser, globalThis: 'readonly', console: 'readonly' } },

@@ -15,6 +15,7 @@
  * a list, for every item), for options a control cannot build from the type alone; `example` is a value that shows
  * the option off in a preview.
  */
+import { BATTERY_HOLDERS } from './batteries.js';
 import { FALLBACK } from './tokens.js';
 import { BREADBOARD_COLORS, BREADBOARD_PAINT } from './breadboardColors.js';
 
@@ -47,7 +48,13 @@ const pkg = def => ({
   default: def,
 });
 const pixels = (length, label = 'Pixel colours') =>
-  state({ type: 'list', label, items: { type: 'pixel', choices: PIXEL_CHOICES }, length });
+  state({
+    type: 'list',
+    label,
+    items: { type: 'pixel', choices: PIXEL_CHOICES },
+    length,
+    example: Array.from({ length }, (_, i) => (i % 2 ? null : PIXEL_CHOICES[(i / 2 + Math.floor(i / 8)) % 4].value)),
+  });
 /** A board's lamps by name, each off unless `lit` names it. */
 const lamps = (fields, lit = []) => {
   const out = {};
@@ -98,6 +105,7 @@ const KEYPAD = [
   ['7', '8', '9', 'C'],
   ['*', '0', '#', 'D'],
 ];
+const BATTERY_CHOICES = Object.entries(BATTERY_HOLDERS).map(([id, pack]) => choice(id, pack.label));
 const REMOTE_KEYS = [
   ['power', 'Power'],
   ['vol-up', 'Vol +'],
@@ -265,6 +273,48 @@ export const OPTIONS = {
   digitalTemperatureSensor: SENSOR_BOARD('red'),
   photoInterrupter: { finish: finish('black') },
   knockSensor: { finish: finish('black') },
+  lm393Dip: {},
+  lm358Dip: {},
+  screwTerminal: {
+    ways: {
+      type: 'integer',
+      label: 'Positions',
+      min: 2,
+      max: 8,
+      step: 1,
+      default: 2,
+      examples: [choice(3, '3 ways'), choice(6, '6 ways')],
+    },
+  },
+  pinHeader: {
+    ways: {
+      type: 'integer',
+      label: 'Positions',
+      min: 2,
+      max: 20,
+      step: 1,
+      default: 4,
+      examples: [choice(8, '8 pins')],
+    },
+  },
+  toggleSwitch: {
+    contact: state({
+      type: 'enum',
+      label: 'Common joins',
+      choices: [choice(1, 'Pin 1'), choice(3, 'Pin 3')],
+      default: 1,
+      examples: [choice(3, 'Pin 3')],
+    }),
+  },
+  panelButton: {
+    pressed: state(bool('Pressed')),
+    cap: { type: 'color', label: 'Cap', choices: LENS_CHOICES, default: 'red' },
+  },
+  panelPotentiometer: {
+    position: state(
+      unit('Position', { step: 0.01, default: 0.5, examples: [choice(0, 'Minimum'), choice(1, 'Maximum')] }),
+    ),
+  },
   // Inputs.
   pushbutton: {
     pressed: state(bool('Pressed')),
@@ -314,6 +364,10 @@ export const OPTIONS = {
       type: 'enum',
       label: 'Key held',
       choices: [choice('', 'None'), ...REMOTE_KEYS.map(([k, label]) => choice(k, label))],
+      examples: REMOTE_KEYS.filter(([key]) => ['power', 'play', '5'].includes(key)).map(([value, label]) => ({
+        value,
+        label,
+      })),
       default: '',
     }),
   },
@@ -323,6 +377,7 @@ export const OPTIONS = {
   },
   // Outputs.
   led: {
+    failed: state(bool('Burned out', { examples: [{ label: 'Burned out', value: true }] })),
     color: lens('red'),
     on: state(bool('Lit')),
     brightness: state(unit('Brightness', { default: 1, when: { on: true } })),
@@ -365,7 +420,7 @@ export const OPTIONS = {
   },
   servo: { angle: state({ type: 'number', label: 'Angle', min: -90, max: 90, step: 1, unit: '°', default: 0 }) },
   stepper: {
-    angle: state({ type: 'number', label: 'Angle', min: 0, max: 360, step: 1.8, unit: '°', default: 0 }),
+    angle: state({ type: 'number', label: 'Angle', min: 0, max: 360, step: 1.8, unit: '°', default: 0, example: 90 }),
     angle2: state({
       type: 'number',
       label: 'Outer angle',
@@ -389,7 +444,7 @@ export const OPTIONS = {
     position: state(unit('Plunger travel', { step: 0.05, default: 0 })),
   },
   gearedStepper: {
-    angle: state({ type: 'number', label: 'Angle', min: 0, max: 360, step: 1, unit: '°', default: 0 }),
+    angle: state({ type: 'number', label: 'Angle', min: 0, max: 360, step: 1, unit: '°', default: 0, example: 90 }),
     pointer: bool('Shaft pointer'),
   },
   lightBulb: {
@@ -527,6 +582,46 @@ export const OPTIONS = {
       when: { status: ['ok', 'near', 'over'] },
     }),
   },
+  // Fixed packages and analog parts.
+  diode: {},
+  zenerDiode: {},
+  inductor: {},
+  cartridgeFuse: { blown: state(bool('Blown', { examples: [{ label: 'Open', value: true }] })) },
+  snapBattery: {
+    voltage: {
+      type: 'number',
+      label: 'Voltage',
+      unit: 'V',
+      step: 0.1,
+      default: 9,
+      examples: [choice(8.4, '8.4 volts')],
+    },
+  },
+  photoresistor: {},
+  thermistor: {},
+  groundSymbol: {},
+  currentSource: {},
+  opAmp: {},
+  comparator: {},
+  a4988Carrier: {},
+  cd4017: {},
+  cd4011: {},
+  cd4013: {},
+  cd4511: {},
+  hc00: {},
+  hc02: {},
+  hc04: {},
+  hc08: {},
+  hc14: {},
+  hc32: {},
+  hc86: {},
+  hc283: {},
+  hc161: {},
+  hc173: {},
+  hc138: {},
+  as6c62256: {},
+  hc4051: {},
+  l293d: {},
   // Chips.
   ne555Timer: { package: pkg('dip') },
   shiftRegister595: { package: pkg('dip') },
@@ -546,6 +641,21 @@ export const OPTIONS = {
   },
   // Passives.
   resistor: {
+    watts: {
+      type: 'enum',
+      label: 'Power rating',
+      choices: [choice(0.125, '⅛ W'), choice(0.25, '¼ W'), choice(0.5, '½ W')],
+      default: 0.25,
+      examples: [choice(0.125, 'Eighth watt'), choice(0.5, 'Half watt')],
+    },
+    film: {
+      type: 'enum',
+      label: 'Construction',
+      choices: [choice('carbon', 'Carbon film'), choice('metal', 'Metal film')],
+      default: 'carbon',
+      examples: [choice('metal', 'Metal film')],
+    },
+    failed: state(bool('Burned out', { examples: [{ label: 'Burned out', value: true }] })),
     ohms: {
       type: 'number',
       label: 'Resistance',
@@ -553,7 +663,10 @@ export const OPTIONS = {
       step: 1,
       unit: 'Ω',
       default: 1000,
-      examples: [220, 1000, 10000, 100000].map(v => ({ label: `${v >= 1000 ? `${v / 1000} k` : `${v} `}Ω`, value: v })),
+      examples: [0, 220, 1000, 10000, 100000].map(v => ({
+        label: `${v >= 1000 ? `${v / 1000} k` : `${v} `}Ω`,
+        value: v,
+      })),
     },
     tolerance: { type: 'enum', label: 'Tolerance', choices: [choice(5, '5%'), choice(10, '10%')], default: 5 },
     span: { type: 'integer', label: 'Lead spacing', min: 3, max: 12, step: 1, unit: 'pitches', default: 4 },
@@ -561,23 +674,41 @@ export const OPTIONS = {
       type: 'object',
       label: 'Live layer',
       fields: { flow, heat: unit('Heat'), probe: probe(['1', '2']) },
+      examples: [{ label: 'Warm', value: { flow: true, heat: 0.6 } }],
     }),
   },
   batteryHolder: {
+    voltage: {
+      type: 'number',
+      label: 'Open-circuit voltage',
+      unit: 'V',
+      step: 0.1,
+      examples: [{ label: 'Custom 5 V', value: 5 }],
+    },
     cells: {
       type: 'enum',
       label: 'Cells',
-      choices: [
-        choice('2xAA', '2 × AA'),
-        choice('4xAA', '4 × AA'),
-        choice('6xAA', '6 × AA'),
-        choice('2x18650', '2 × 18650'),
-        choice('CR2032', 'CR2032'),
-      ],
+      choices: BATTERY_CHOICES,
+      examples: BATTERY_CHOICES.filter(cell => cell.value !== '4xAA'),
       default: '4xAA',
     },
   },
   capacitor: {
+    diameter: {
+      type: 'enum',
+      label: 'Case diameter',
+      choices: [choice(5, '5 mm'), choice(8, '8 mm')],
+      default: 5,
+      when: { kind: 'electrolytic' },
+      examples: [choice(8, '8 mm case')],
+    },
+    marking: {
+      type: 'text',
+      label: 'Marking',
+      maxLength: 6,
+      when: { kind: ['electrolytic', 'film', 'tantalum'] },
+      examples: [choice('4µ7', '4.7 µF')],
+    },
     code: {
       type: 'text',
       label: 'Value code',
@@ -614,6 +745,10 @@ export const OPTIONS = {
       max: 8,
       step: 1,
       default: 2,
+      examples: [
+        { label: '4', value: 4 },
+        { label: '8', value: 8 },
+      ],
       when: { gate: ['and', 'nand', 'or', 'nor', 'xor', 'xnor'] },
     },
   },

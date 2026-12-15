@@ -37,3 +37,4 @@ export {
   photoInterrupter,
   knockSensor,
 } from '../sensors.js';
+export { photoresistor, thermistor } from '../axial.js';

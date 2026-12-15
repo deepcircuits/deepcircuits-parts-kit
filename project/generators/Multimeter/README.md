@@ -4,3 +4,4 @@ The pocket digital multimeter, drawn at about half its size so it sits beside a 
 
 - The LCD's group carries `data-reading` (empty with no reading), `data-unit` and `data-mode`; each jack's socket carries `data-jack` and a hook (`jack-mA`, `jack-COM`, `jack-V`); each plug carries `data-lead`, `data-jack` and a hook (`plug-black`, `plug-red`); the knob is `data-hook="knob"`.
 - `multimeterLeadRests()` gives the place each probe lies when it touches nothing, below the meter with its point outward, and `multimeterLeadVia(jack, tip)` the points a cable passes so it never lies across the face. Both are in the meter's own pixels, so they move and turn with it.
+- The ribbed selector turns together with the white index. The grip ribs on the rubber housing stay fixed. The three recessed sockets keep their original jack centres.

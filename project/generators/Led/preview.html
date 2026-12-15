@@ -12,6 +12,7 @@ K.mount(root, K.led({ color: "red", on: true }), { caption: "red, on" });
 K.mount(root, K.led({ color: "red", on: true, brightness: 0.35 }), { caption: "red, 35%" });
 ["green", "yellow", "blue", "white", "orange"].forEach(function (c) { K.mount(root, K.led({ color: c, on: true }), { caption: c + ", on" }); });
 K.mount(root, K.led({ color: "red", on: true, live: { flow: true, probe: "C" } }), { caption: "live: flow, probe on C" });
+K.mount(root, K.imageArtwork(K.led({ color: "green", on: true })), { pins: true, caption: "standalone image" });
 </script>
 </body>
 </html>

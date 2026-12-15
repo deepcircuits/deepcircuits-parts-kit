@@ -43,6 +43,18 @@ function pixelColor(T, c) {
   }
   return { fill: T['indicator-off'], level: 0 };
 }
+// At full brightness the 5050's light extends beyond its package.
+const HALO_MM = 4.4;
+function pixelHalo(x, y, scale, pc, L, round = false) {
+  const radius = scale * (HALO_MM * (0.5 + 0.5 * L.spread) + (round ? 0.2 : 0));
+  return tag(
+    'glow',
+    circle(x, y, r2(radius), L.level ? sheen('halo', pc.fill) : pc.fill, {
+      'fill-opacity': r2(0.8 * L.halo),
+      'pointer-events': 'none',
+    }),
+  );
+}
 /** One addressable pixel at x, y (its centre), `size` mm square (5 for the 5050, 3.5 for the 3535, 2 for the 2020): the white package, the three dies, and the lit colour over them. */
 function pixelPackage(T, x, y, hook, c, size) {
   const mm = T.pitch / 2.54;
@@ -54,13 +66,7 @@ function pixelPackage(T, x, y, hook, c, size) {
   const die = function (dx, fill) {
     return rect(x + dx * k, y - 0.35 * mm * k, 0.6 * mm * k, 0.7 * mm * k, T[fill], { 'fill-opacity': 0.55 });
   };
-  s += tag(
-    'glow',
-    circle(x, y, r2(mm * k * (2.2 + 2.2 * L.spread)), pc.fill, {
-      'fill-opacity': r2(0.5 * L.halo),
-      'pointer-events': 'none',
-    }),
-  );
+  s += pixelHalo(x, y, mm * k, pc, L);
   s += tag(
     'body',
     rect(
@@ -121,7 +127,10 @@ export function neopixel(props) {
     stroke: T['plastic-black-edge'],
     'stroke-width': T['stroke-fine'],
   });
-  return art(w, h, `NeoPixel${pixelColor(T, props.color || props).level ? ', lit' : ''}`, s, pins);
+  const radius = (HALO_MM * p) / 2.54;
+  const dx = Math.ceil(radius - w / 2);
+  const dy = Math.ceil(radius - h / 2);
+  return art(w, h, `NeoPixel${pixelColor(T, props.color || props).level ? ', lit' : ''}`, s, pins, [dy, dx, dy, dx]);
 }
 
 /** A ring of addressable pixels (16 by default, 1 to 1024) on a black board, four pads at the bottom (GND, VCC, DIN, DOUT). The 8, 12, 16 and 24 rings take their real diameters, others 2.75 mm a pixel (at least 18 mm, so the band keeps its width). colors lights pixels from the first, clockwise from the top. */
@@ -239,13 +248,7 @@ export function ledStrip(props) {
     const L = shine(pc.level);
     let g = '';
     if (round) {
-      g += tag(
-        'glow',
-        circle(cx, cy, r2(mm * k * (2.4 + 2.2 * L.spread)), pc.fill, {
-          'fill-opacity': r2(0.5 * L.halo),
-          'pointer-events': 'none',
-        }),
-      );
+      g += pixelHalo(cx, cy, mm * k, pc, L, true);
       g += tag(
         'body',
         circle(cx, cy, 2.6 * mm * k, T['plastic-white'], edge(T, T['plastic-white-edge'], T['stroke-fine'])) +

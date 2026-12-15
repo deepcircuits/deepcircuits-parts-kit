@@ -10,6 +10,7 @@ K.setTokenMode("live");
 K.mount(root, K.joystick(), { pins: true, caption: "centred" });
 K.mount(root, K.joystick({ x: 0.8, y: 0.5 }), { caption: "pushed up and right" });
 K.mount(root, K.joystick({ pressed: true }), { caption: "pressed" });
+K.mount(root, K.joystick({ x: 0.8, y: 0.5, pressed: true }), { caption: "tilted and pressed" });
 </script>
 </body>
 </html>

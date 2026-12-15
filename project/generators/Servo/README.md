@@ -4,3 +4,4 @@ The micro servo (SG90 class) from above: the `plastic-blue` body 22.8 × 12.2 mm
 
 - The horn is `data-hook="horn"` with `data-angle`; the host turns it to the solved pulse angle, so it rotates about the shaft and never leaves the box at either end of travel.
 - The box is the real 45 × 31.6 mm footprint, so the servo sits beside a board at the scale of the other parts.
+- The six linkage holes and centre screw turn with the horn. The two gear covers stay fixed.

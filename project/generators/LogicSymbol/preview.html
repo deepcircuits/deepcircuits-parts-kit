@@ -9,6 +9,8 @@ var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
 ["and", "nand", "or", "nor", "xor", "xnor", "not", "buffer"].forEach(function (g) { K.mount(root, K.logicSymbol({ gate: g }), { caption: g }); });
 K.mount(root, K.logicSymbol({ gate: "and", inputs: 4 }), { pins: true, caption: "4-input AND" });
+K.mount(root, K.logicSymbol({ gate: "nand", inputs: 8 }), { scale: 1.25, caption: "8-input NAND" });
+K.mount(root, K.logicSymbol({ gate: "xnor", inputs: 8 }), { scale: 1.25, caption: "8-input XNOR" });
 </script>
 </body>
 </html>

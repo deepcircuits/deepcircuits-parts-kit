@@ -1,3 +1,4 @@
+import { terminal } from './terminals.js';
 /** The kit's foundation: tokens, SVG primitives, sheens and bevels, pins and headers, bare boards, the chip package, lenses and indicators, and the live-layer fragments (flow, probe). */
 import { FALLBACK, COLOR_TOKENS } from './tokens.js';
 
@@ -127,13 +128,14 @@ export function text(x, y, s, size, fill, more) {
 export function svg(w, h, label, inner) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${r2(w)}" height="${r2(h)}" viewBox="0 0 ${r2(w)} ${r2(h)}" role="img" aria-label="${esc(label)}">${flushDefs()}${inner}</svg>`;
 }
-export function art(w, h, label, inner, pins) {
+export function art(w, h, label, inner, pins, imagePadding) {
   return {
+    ...(imagePadding && { imagePadding }),
     width: r2(w),
     height: r2(h),
     svg: svg(w, h, label, inner),
     pins: pins.map(p => {
-      return { name: p.name, x: r2(p.x), y: r2(p.y) };
+      return terminal({ ...p, x: r2(p.x), y: r2(p.y) });
     }),
   };
 }
@@ -250,9 +252,13 @@ function gradient(kind, color) {
   let id;
   let shape;
   if (kind === 'glow' || kind === 'halo' || kind === 'bloom') {
-    id = `pk-${kind}-${String(color)
-      .replace(/[^0-9a-z]/gi, '')
-      .toLowerCase()}`;
+    // Preserve channel boundaries. Stripping punctuation would give two
+    // pixels such as rgb(255 1 11) and rgb(255 11 1) the same gradient.
+    const ink = String(color);
+    const key = /^#[0-9a-f]+$/i.test(ink)
+      ? ink.slice(1).toLowerCase()
+      : ink.replace(/[^a-z0-9]/gi, c => `-${c.charCodeAt(0).toString(16)}-`);
+    id = `pk-${kind}-${key}`;
     // A halo stays strong out to the lens it surrounds, then falls away; a bloom is the softer light spilling past it; a
     // glow fades from its centre.
     shape = [
@@ -431,7 +437,10 @@ export function pin(props) {
       rect(x - p / 2, y - p / 2, p, p, T['plastic-black'], {
         stroke: T['plastic-black-edge'],
         'stroke-width': T['stroke-fine'],
-      }) + rect(x - 1.5, y - 1.5, 3, 3, T.cavity, { rx: 0.4 }),
+      }) +
+        rect(x - 2.45, y - 2.45, 4.9, 4.9, T['plastic-grey'], { rx: 0.5 }) +
+        rect(x - 1.85, y - 1.85, 3.7, 3.7, T.cavity, { rx: 0.3 }) +
+        rect(x - 1.2, y + 1, 2.4, 0.7, T.brass, { 'fill-opacity': 0.85 }),
     );
   else if (kind === 'smd') s += tag('pin', rect(x - 3.2, y - 2.4, 6.4, 4.8, T.pad, { rx: T['radius-part'] }));
   if (props.label) {
@@ -603,7 +612,7 @@ export function chipTemplate(props) {
   const printed = props.labels || names;
   const half = names.length / 2;
   const p = T.pitch;
-  const span = ROW_PITCHES[kind] * p;
+  const span = (kind === 'dip' && props.wide ? 6 : ROW_PITCHES[kind]) * p;
   const NAME = 5.2;
   const LEAD = T['lead-length'];
   const longest = Math.max.apply(
@@ -622,7 +631,15 @@ export function chipTemplate(props) {
     return top + row * p;
   };
   const pins = names.map((name, index) => {
-    return index < half ? { name, x: xl, y: pinY(index) } : { name, x: xr, y: pinY(names.length - 1 - index) };
+    return {
+      name,
+      number: index + 1,
+      x: index < half ? xl : xr,
+      y: pinY(index < half ? index : names.length - 1 - index),
+      ...(props.activeLow?.includes(name) && { activeLow: true }),
+      ...(props.roles?.[name] && { role: props.roles[name] }),
+      ...(props.aliases?.[name] && { aliases: props.aliases[name] }),
+    };
   });
   const bodyLeft = xl + LEAD;
   const bodyRight = xr - LEAD;
@@ -642,7 +659,9 @@ export function chipTemplate(props) {
     ),
   );
   s += path(`M${r2(cx - 2.6)} ${r2(bodyTop)}a2.6 2.6 0 0 0 5.2 0z`, T['chip-print']);
-  if (kind !== 'dip') s += circle(bodyLeft + 2.2, top, 0.9, T['chip-print']);
+  // A moulded index beside pin one. Leave the first row clear for its number.
+  s += circle(bodyLeft + 2.7, bodyTop + 2.6, 1.8, T['chip-edge'], edge(T, T['plastic-grey'], 0.55));
+  s += circle(bodyLeft + 2.7, bodyTop + 2.6, 1.2, T['chip-print']);
   pins.forEach((pn, index) => {
     const left = pn.x === xl;
     s +=
@@ -657,9 +676,32 @@ export function chipTemplate(props) {
       T.lead,
       Object.assign({ rx: 0.3 }, edge(T, T['lead-edge'], 0.4)),
     );
+    const shoulderX = left ? bodyLeft - LEAD * 0.55 : bodyRight;
+    s += rect(shoulderX, pn.y - 1.3, LEAD * 0.55, 0.9, T.metal, { rx: 0.25 });
+    // The outer labels can sit over a breadboard of either colour. In a
+    // themed host, paint a thin canvas-coloured outline behind each glyph.
     s += text(left ? pn.x - 2.2 : pn.x + 2.2, pn.y + NAME * 0.36, printed[index], NAME, 'currentColor', {
       'text-anchor': left ? 'end' : 'start',
+      'font-weight': 600,
+      ...(mode === 'vars' && {
+        stroke: T.canvas,
+        'stroke-width': 1.25,
+        'stroke-linejoin': 'round',
+        'paint-order': 'stroke',
+      }),
     });
+    if (pn.activeLow) {
+      const start = pn.x + (left ? -2.2 : 2.2);
+      s += line(
+        start,
+        pn.y - 3.25,
+        start + (left ? -1 : 1) * textWidth(printed[index].length, NAME),
+        pn.y - 3.25,
+        'currentColor',
+        0.7,
+        { 'data-active-low': pn.name },
+      );
+    }
     if (kind === 'dip')
       s += text(left ? bodyLeft + 0.8 : bodyRight - 0.8, pn.y + 1.2, String(index + 1), PIN_LABEL, T['chip-print'], {
         'text-anchor': left ? 'start' : 'end',
@@ -690,6 +732,7 @@ export function chipTemplate(props) {
   const codeX = cx - block / 2 + PIN_LABEL / 2;
   s += text(labelX, cy, label, labelSize, T['chip-print'], {
     'dominant-baseline': 'middle',
+    'font-weight': 600,
     transform: `rotate(90 ${r2(labelX)} ${r2(cy)})`,
   });
   if (withCode)

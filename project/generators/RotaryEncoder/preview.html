@@ -9,6 +9,7 @@ var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
 K.mount(root, K.rotaryEncoder(), { pins: true, caption: "at rest" });
 K.mount(root, K.rotaryEncoder({ detent: 3 }), { caption: "three detents on" });
+K.mount(root, K.rotaryEncoder({ detent: 5 }), { caption: "quarter turn" });
 K.mount(root, K.rotaryEncoder({ pressed: true }), { caption: "pressed" });
 </script>
 </body>

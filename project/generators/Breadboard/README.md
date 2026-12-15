@@ -6,4 +6,4 @@ The solderless breadboard on the grid: `variant` `'breadboard'` (63 columns with
 - `color` picks the body from `BREADBOARD_COLORS`, in any case. White is the `bread-*` tokens and follows the theme; red, orange, yellow, green, blue, purple, brown and black are fixed paint, the colour the user picked, each with holes at 3:1 and print at 4.5:1 on the body (`contrast.mjs`). `breadboardColor(value)` names the colour a value picks and `breadboardPaint(value)` gives its paint.
 - `splitRails` breaks the full board's `rail-plus` and `rail-minus` stripes between holes 25 and 26, as on boards whose rails are cut in half.
 - `occupied` rings the holes in use in `mark-focus`, given as their centres (`{ x, y }`, in the drawing's pixels).
-- The holes of a block are one path, so a full board stays near 20 KB.
+- Four paths per block draw the openings, the two faces of their recessed rims and the exposed spring contacts. The first and last columns and every fifth column are numbered.

@@ -45,6 +45,29 @@ var PartsKit = (() => {
     }
   });
 
+  // src/terminals.js
+  function pinSignal(name) {
+    if (/^(GND|VSS)(\.\d+)?$/.test(name)) return "ground";
+    if (/^(VCC|VDD|V\+|3V3|3\.3V|5V|VBUS|VSYS|VBAT)(\.\d+)?$/.test(name)) return "power";
+    if (/^(SDA|SCL)$/.test(name)) return "i2c";
+    return "passive";
+  }
+  function terminal(pin2) {
+    var _a;
+    const signal = pinSignal(pin2.name);
+    return {
+      ...signal !== "passive" && { signal },
+      ...pin2,
+      ...pin2.name === "GND" && { aliases: (_a = pin2.aliases) != null ? _a : ["Ground"] },
+      ...pin2.name === "+" && { polarity: "positive" },
+      ...pin2.name === "-" && { polarity: "negative" }
+    };
+  }
+  var init_terminals = __esm({
+    "src/terminals.js"() {
+    }
+  });
+
   // src/tokens.js
   var FALLBACK, COLOR_TOKENS;
   var init_tokens = __esm({
@@ -143,13 +166,14 @@ var PartsKit = (() => {
   function svg(w, h, label, inner) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${r2(w)}" height="${r2(h)}" viewBox="0 0 ${r2(w)} ${r2(h)}" role="img" aria-label="${esc(label)}">${flushDefs()}${inner}</svg>`;
   }
-  function art(w, h, label, inner, pins) {
+  function art(w, h, label, inner, pins, imagePadding) {
     return {
+      ...imagePadding && { imagePadding },
       width: r2(w),
       height: r2(h),
       svg: svg(w, h, label, inner),
       pins: pins.map((p) => {
-        return { name: p.name, x: r2(p.x), y: r2(p.y) };
+        return terminal({ ...p, x: r2(p.x), y: r2(p.y) });
       })
     };
   }
@@ -203,7 +227,9 @@ var PartsKit = (() => {
     let id;
     let shape;
     if (kind === "glow" || kind === "halo" || kind === "bloom") {
-      id = `pk-${kind}-${String(color).replace(/[^0-9a-z]/gi, "").toLowerCase()}`;
+      const ink = String(color);
+      const key = /^#[0-9a-f]+$/i.test(ink) ? ink.slice(1).toLowerCase() : ink.replace(/[^a-z0-9]/gi, (c) => `-${c.charCodeAt(0).toString(16)}-`);
+      id = `pk-${kind}-${key}`;
       shape = [
         "radialGradient",
         { cx: "50%", cy: "50%", r: "50%" },
@@ -328,7 +354,7 @@ var PartsKit = (() => {
         rect(x - p / 2, y - p / 2, p, p, T["plastic-black"], {
           stroke: T["plastic-black-edge"],
           "stroke-width": T["stroke-fine"]
-        }) + rect(x - 1.5, y - 1.5, 3, 3, T.cavity, { rx: 0.4 })
+        }) + rect(x - 2.45, y - 2.45, 4.9, 4.9, T["plastic-grey"], { rx: 0.5 }) + rect(x - 1.85, y - 1.85, 3.7, 3.7, T.cavity, { rx: 0.3 }) + rect(x - 1.2, y + 1, 2.4, 0.7, T.brass, { "fill-opacity": 0.85 })
       );
     else if (kind === "smd") s += tag("pin", rect(x - 3.2, y - 2.4, 6.4, 4.8, T.pad, { rx: T["radius-part"] }));
     if (props.label) {
@@ -466,7 +492,7 @@ var PartsKit = (() => {
     const printed = props.labels || names;
     const half = names.length / 2;
     const p = T.pitch;
-    const span = ROW_PITCHES[kind] * p;
+    const span = (kind === "dip" && props.wide ? 6 : ROW_PITCHES[kind]) * p;
     const NAME = 5.2;
     const LEAD = T["lead-length"];
     const longest = Math.max.apply(
@@ -485,7 +511,16 @@ var PartsKit = (() => {
       return top + row * p;
     };
     const pins = names.map((name, index) => {
-      return index < half ? { name, x: xl, y: pinY(index) } : { name, x: xr, y: pinY(names.length - 1 - index) };
+      var _a, _b, _c;
+      return {
+        name,
+        number: index + 1,
+        x: index < half ? xl : xr,
+        y: pinY(index < half ? index : names.length - 1 - index),
+        ...((_a = props.activeLow) == null ? void 0 : _a.includes(name)) && { activeLow: true },
+        ...((_b = props.roles) == null ? void 0 : _b[name]) && { role: props.roles[name] },
+        ...((_c = props.aliases) == null ? void 0 : _c[name]) && { aliases: props.aliases[name] }
+      };
     });
     const bodyLeft = xl + LEAD;
     const bodyRight = xr - LEAD;
@@ -505,7 +540,8 @@ var PartsKit = (() => {
       )
     );
     s += path(`M${r2(cx - 2.6)} ${r2(bodyTop)}a2.6 2.6 0 0 0 5.2 0z`, T["chip-print"]);
-    if (kind !== "dip") s += circle(bodyLeft + 2.2, top, 0.9, T["chip-print"]);
+    s += circle(bodyLeft + 2.7, bodyTop + 2.6, 1.8, T["chip-edge"], edge(T, T["plastic-grey"], 0.55));
+    s += circle(bodyLeft + 2.7, bodyTop + 2.6, 1.2, T["chip-print"]);
     pins.forEach((pn, index) => {
       const left = pn.x === xl;
       s += line(pn.x, pn.y, left ? bodyLeft : bodyRight, pn.y, T["lead-edge"], T["lead-width"]) + line(pn.x, pn.y, left ? bodyLeft : bodyRight, pn.y, T.lead, T["lead-width"] - 1);
@@ -517,9 +553,30 @@ var PartsKit = (() => {
         T.lead,
         Object.assign({ rx: 0.3 }, edge(T, T["lead-edge"], 0.4))
       );
+      const shoulderX = left ? bodyLeft - LEAD * 0.55 : bodyRight;
+      s += rect(shoulderX, pn.y - 1.3, LEAD * 0.55, 0.9, T.metal, { rx: 0.25 });
       s += text(left ? pn.x - 2.2 : pn.x + 2.2, pn.y + NAME * 0.36, printed[index], NAME, "currentColor", {
-        "text-anchor": left ? "end" : "start"
+        "text-anchor": left ? "end" : "start",
+        "font-weight": 600,
+        ...mode === "vars" && {
+          stroke: T.canvas,
+          "stroke-width": 1.25,
+          "stroke-linejoin": "round",
+          "paint-order": "stroke"
+        }
       });
+      if (pn.activeLow) {
+        const start = pn.x + (left ? -2.2 : 2.2);
+        s += line(
+          start,
+          pn.y - 3.25,
+          start + (left ? -1 : 1) * textWidth(printed[index].length, NAME),
+          pn.y - 3.25,
+          "currentColor",
+          0.7,
+          { "data-active-low": pn.name }
+        );
+      }
       if (kind === "dip")
         s += text(left ? bodyLeft + 0.8 : bodyRight - 0.8, pn.y + 1.2, String(index + 1), PIN_LABEL, T["chip-print"], {
           "text-anchor": left ? "start" : "end"
@@ -545,6 +602,7 @@ var PartsKit = (() => {
     const codeX = cx - block / 2 + PIN_LABEL / 2;
     s += text(labelX, cy, label, labelSize, T["chip-print"], {
       "dominant-baseline": "middle",
+      "font-weight": 600,
       transform: `rotate(90 ${r2(labelX)} ${r2(cy)})`
     });
     if (withCode)
@@ -680,6 +738,7 @@ var PartsKit = (() => {
   var PITCH, MONO, cache, cacheAt, mode, prefix, COLOR, PIN_LABEL, r2, ESCAPED, esc, DEFS, SHEENS, GRADIENTS, FINISHES, LENSES, ROW_PITCHES;
   var init_core = __esm({
     "src/core.js"() {
+      init_terminals();
       init_tokens();
       PITCH = 9.6;
       MONO = "ui-monospace,monospace";
@@ -793,6 +852,16 @@ var PartsKit = (() => {
         T["cap-stripe"],
         { rx: 0.2, "fill-opacity": 0.9 }
       );
+    for (const t of [0.04, 0.86]) {
+      s += rect(
+        x + (horizontal ? t : 0.06) * w,
+        y + (horizontal ? 0.06 : t) * h,
+        horizontal ? w * 0.1 : w * 0.88,
+        horizontal ? h * 0.88 : h * 0.1,
+        T.metal,
+        { rx: 0.24 }
+      );
+    }
     return tag("smd", s);
   }
   function dipOnBoard(T, x, cy, lengthPitches, label, pin1Right) {
@@ -803,6 +872,11 @@ var PartsKit = (() => {
     const n = Math.round(lengthPitches);
     for (let i = 0; i < n; i++) {
       const lx = x + (i + 0.5) * p;
+      for (const sign of [-1, 1]) {
+        const py = cy + sign * (1.5 * p - 0.7);
+        s += rect(lx - 2.1, py - 1.35, 4.2, 2.7, T["lead-edge"], { rx: 0.8 });
+        s += rect(lx - 1.7, py - 0.95, 3.4, 1.9, T.metal, { rx: 0.65 });
+      }
       s += rect(lx - 1.1, cy - 1.5 * p, 2.2, 1.5 * p - bh / 2 + 0.6, T.lead, { rx: 0.3 }) + rect(lx - 1.1, cy + bh / 2 - 0.6, 2.2, 1.5 * p - bh / 2 + 0.6, T.lead, { rx: 0.3 });
     }
     s += tag(
@@ -824,7 +898,14 @@ var PartsKit = (() => {
       "stroke-opacity": 0.8
     });
     if (label)
-      s += text(x + bw / 2, cy - 0.4, label, 4.4, T["chip-print"]) + text(x + bw / 2, cy + PIN_LABEL + 0.2, lotCode(label), PIN_LABEL, T["chip-print"], { "fill-opacity": 0.85 });
+      s += text(
+        x + bw / 2,
+        cy - 0.9,
+        label,
+        Math.min(6, Math.max(4.4, (bw - 10) / textWidth(label.length, 1))),
+        T["chip-print"],
+        { "font-weight": 600 }
+      ) + text(x + bw / 2, cy + PIN_LABEL + 0.2, lotCode(label), PIN_LABEL, T["chip-print"], { "fill-opacity": 0.85 });
     return s;
   }
   function usbPort(T, props) {
@@ -862,12 +943,17 @@ var PartsKit = (() => {
     s += R(-0.5, 0.5, 0.1, 1, sheen("metal"), { rx, "fill-opacity": 0.75 });
     s += R(-0.5, 0.5, 0.1, 0.24, "#ffffff", { rx, "fill-opacity": 0.18 });
     s += seam(0.5);
+    for (const u of [-0.25, 0.25]) {
+      s += R(u - 0.08, u + 0.08, 0.28, 0.43, T["metal-edge"], { rx: 0.4 });
+      s += R(u - 0.055, u + 0.055, 0.28, 0.39, T.metal, { rx: 0.25 });
+    }
     if (kind === "c") s += R(-0.34, 0.34, 0.8, 0.95, T["plastic-black"], { rx: 0.075 * L });
     else {
       if (kind === "mini") s += R(-0.12, 0.12, 0.58, 0.72, T.cavity, { rx: 0.3 });
       else s += R(-0.34, -0.2, 0.6, 0.76, T.cavity, { rx: 0.3 }) + R(0.2, 0.34, 0.6, 0.76, T.cavity, { rx: 0.3 });
       s += R(-0.38, 0.38, 0.86, 0.97, T["plastic-black"], { rx: 0.4 });
     }
+    s += R(-0.26, 0.26, 0.89, 0.93, T.lead, { rx: 0.2 });
     return tag("usb", s);
   }
   function padRow(T, fin, f, props, toward) {
@@ -1021,7 +1107,8 @@ var PartsKit = (() => {
     }
     s += rect(x, y, w, h, T.chip, Object.assign({ rx: T["radius-chip"] }, edge(T, T["chip-edge"])));
     s += rect(x + 0.6, y + 0.6, w - 1.2, 1.1, "#ffffff", { rx: 0.5, "fill-opacity": T["opacity-light"] * 0.4 });
-    s += circle(x + 3.2, y + 3.2, 0.9, T["chip-print"]);
+    s += bevel(T, x, y, w, h, 0.85, T["radius-chip"]);
+    s += circle(x + 3.2, y + 3.2, 1.15, T["chip-print"], edge(T, T["chip-edge"], 0.5));
     if (label) {
       const fit = Math.floor((w - 2.4) / textWidth(1, PIN_LABEL));
       const lbl = String(label);
@@ -1065,13 +1152,19 @@ var PartsKit = (() => {
       const x = cx + (i - 1) * p;
       const dx = (i - 1) * 1.27 * (p / 2.54);
       const d = `M${r2(cx + dx)} ${r2(y + bh - 1)}V${r2(y + bh + 0.9 * p)}L${r2(x)} ${r2(y + bh + 1.7 * p)}V${r2(bottom)}`;
-      s += tag("leg", leadPath(T, d));
+      s += tag(
+        "leg",
+        leadPath(T, d) + rect(cx + dx - 1.65, y + bh - 1, 3.3, 5.4, T.metal, { rx: 0.5, ...edge(T, T["lead-edge"], 0.45) })
+      );
     }
     const outline = `M${r2(bx)} ${r2(y + bh)}V${r2(y + 2.2)}a2.2 2.2 0 0 1 2.2 -2.2H${r2(bx + bw - 2.2)}a2.2 2.2 0 0 1 2.2 2.2V${r2(y + bh)}Z`;
     s += tag(
       "body",
       path(outline, T["plastic-black"], Object.assign({ "stroke-linejoin": "round" }, edge(T, T["plastic-black-edge"])))
     );
+    s += rect(bx + 0.7, y + 2.2, 0.75, bh - 3, T["plastic-grey"], { "fill-opacity": 0.6 });
+    s += rect(bx + bw - 1.6, y + 2.2, 0.9, bh - 3, T["plastic-black-edge"]);
+    s += line(bx + 0.7, y + bh - 1, bx + bw - 0.7, y + bh - 1, T["plastic-black-edge"], 0.7);
     if (heat !== void 0)
       s += path(outline, T["band-red"], {
         "data-hook": "heat",
@@ -1085,6 +1178,33 @@ var PartsKit = (() => {
   var init_pieces = __esm({
     "src/pieces.js"() {
       init_core();
+    }
+  });
+
+  // src/batteries.js
+  var aa, BATTERY_HOLDERS;
+  var init_batteries = __esm({
+    "src/batteries.js"() {
+      aa = (cells, rechargeable = false) => ({
+        cells,
+        d: 14.5,
+        l: 50.5,
+        voltage: Number((cells * (rechargeable ? 1.2 : 1.5)).toFixed(1)),
+        label: `${cells} × AA${rechargeable ? " NiMH" : ""}`,
+        chemistry: rechargeable ? "NiMH" : "alkaline"
+      });
+      BATTERY_HOLDERS = Object.freeze({
+        "2xAA": aa(2),
+        "4xAA": aa(4),
+        "6xAA": aa(6),
+        "2xAA-NiMH": aa(2, true),
+        "4xAA-NiMH": aa(4, true),
+        "6xAA-NiMH": aa(6, true),
+        "2x18650": { cells: 2, d: 18.6, l: 65, label: "2 × 18650", voltage: 7.4, chemistry: "Li-ion" },
+        CR2032: { cells: 1, d: 20, l: 3.2, label: "CR2032", voltage: 3, chemistry: "Li-MnO2" },
+        CR2025: { cells: 1, d: 20, l: 2.5, label: "CR2025", voltage: 3, chemistry: "Li-MnO2" }
+      });
+      for (const holder of Object.values(BATTERY_HOLDERS)) Object.freeze(holder);
     }
   });
 
@@ -1102,10 +1222,6 @@ var PartsKit = (() => {
       "stroke-linecap": "round",
       "stroke-linejoin": "round"
     });
-  }
-  function shadeH(x, y, w, h) {
-    const T = tokens();
-    return rect(x + 0.6, y + h * 0.1, w - 1.2, h * 0.18, "#ffffff", { rx: h * 0.09, "fill-opacity": T["opacity-light"] }) + rect(x + 0.6, y + h * 0.74, w - 1.2, h * 0.2, "#000000", { rx: h * 0.1, "fill-opacity": T["opacity-shade"] });
   }
   function shadeV(x, y, w, h) {
     const T = tokens();
@@ -1135,7 +1251,9 @@ var PartsKit = (() => {
     return `${(Math.round(n * 100) / 100).toString().replace(/\.0+$/, "")} ${u[1]}`;
   }
   function resistor(props) {
-    const span = Math.max(3, Math.round(Number(props && props.span) || 4));
+    const watts = props == null ? void 0 : props.watts;
+    const length = watts === 0.5 ? 9 : watts === 0.125 ? 3.6 : 6.3;
+    const span = Math.max(watts === 0.5 ? 5 : 3, Math.round(Number(props == null ? void 0 : props.span) || 4));
     const T = tokens();
     const p = T.pitch;
     const w = span * p;
@@ -1144,43 +1262,80 @@ var PartsKit = (() => {
     let s = "";
     const value = props && props.ohms !== void 0 ? props.ohms : 1e3;
     s += wire(0, y, w, y);
-    const mm = p / 2.54;
+    const mm = p / 2.54 * (length / 6.3);
     const bx = (w - 6.3 * mm) / 2;
     const bw = 6.3 * mm;
-    const mh = 2.1 * mm;
-    const capW = 1.3 * mm;
-    const capH = 2.5 * mm;
-    const midX = bx + capW;
-    const midW = bw - 2 * capW;
-    const bodyEdge = edge(T, T["resistor-body-edge"], T["stroke-detail"]);
+    const at = (x, dy) => `${r2(bx + x * mm)} ${r2(y + dy * mm)}`;
+    const outline = [
+      `M${at(0, 0)} Q${at(0, -1.25)} ${at(0.65, -1.25)}`,
+      `C${at(1, -1.25)} ${at(1, -1.05)} ${at(1.3, -1.05)} H${r2(bx + 5 * mm)}`,
+      `C${at(5.3, -1.05)} ${at(5.3, -1.25)} ${at(5.65, -1.25)} Q${at(6.3, -1.25)} ${at(6.3, 0)}`,
+      `Q${at(6.3, 1.25)} ${at(5.65, 1.25)} C${at(5.3, 1.25)} ${at(5.3, 1.05)} ${at(5, 1.05)}`,
+      `H${r2(bx + 1.3 * mm)} C${at(1, 1.05)} ${at(1, 1.25)} ${at(0.65, 1.25)}`,
+      `Q${at(0, 1.25)} ${at(0, 0)}Z`
+    ].join(" ");
     s += tag(
       "body",
-      rect(midX - 1, y - mh / 2, midW + 2, mh, T["resistor-body"], bodyEdge) + rect(bx, y - capH / 2, capW, capH, T["resistor-body"], Object.assign({ rx: capW * 0.45 }, bodyEdge)) + rect(bx + bw - capW, y - capH / 2, capW, capH, T["resistor-body"], Object.assign({ rx: capW * 0.45 }, bodyEdge))
+      path(
+        outline,
+        (props == null ? void 0 : props.film) === "metal" ? T["pcb-blue"] : T["resistor-body"],
+        edge(T, T["resistor-body-edge"], T["stroke-detail"])
+      )
     );
-    const bands = resistorBands(value, props && props.tolerance);
-    const bandW = 0.62 * mm;
-    const gap = 0.42 * mm;
-    const x0 = bx + 1.14 * mm;
-    const xs = [x0, x0 + bandW + gap, x0 + 2 * (bandW + gap), x0 + 3 * bandW + 2 * gap + 0.7 * mm];
+    const jumper = Number(value) === 0;
+    const bands = jumper ? ["band-black"] : resistorBands(value, props && props.tolerance);
+    const bandW = 0.58 * mm;
+    const positions = jumper ? [3.15] : [1.58, 2.54, 3.5, 4.72];
+    const mh = 2.1 * mm;
     bands.forEach((name, i) => {
-      s += rect(xs[i], y - mh / 2 + 0.3, bandW, mh - 0.6, T[name], {
+      s += rect(bx + positions[i] * mm - bandW / 2, y - mh / 2 + 0.3, bandW, mh - 0.6, T[name], {
         "data-band": i + 1,
         stroke: name === "band-white" || name === "band-yellow" || name === "band-gold" || name === "band-silver" ? T["resistor-body-edge"] : void 0,
         "stroke-width": T["stroke-fine"]
       });
     });
-    const live = props && props.live || {};
-    const heat = Math.max(0, Math.min(1, Number(live.heat) || 0));
-    s += rect(bx, y - capH / 2, bw, capH, T["band-red"], {
+    const live = (props == null ? void 0 : props.failed) ? {} : (props == null ? void 0 : props.live) || {};
+    const heat = (props == null ? void 0 : props.failed) ? 0 : Math.max(0, Math.min(1, Number(live.heat) || 0));
+    s += path(outline, T["band-red"], {
       "data-hook": "heat",
       "data-live": "heat",
-      rx: capW * 0.45,
       "fill-opacity": r2(T["opacity-heat"] * heat)
     });
-    s += shadeH(bx, y - capH / 2, bw, capH);
+    const stripe = (side, ink, opacity) => {
+      const point = (x, dy) => at(x, side * dy);
+      return path(
+        `M${point(0.32, 0.63)} Q${point(0.52, 0.99)} ${point(0.94, 0.79)} L${point(1.3, 0.68)} L${point(5, 0.68)} L${point(5.36, 0.79)} Q${point(5.78, 0.99)} ${point(5.98, 0.63)}`,
+        "none",
+        { stroke: ink, "stroke-width": 0.34 * mm, "stroke-linecap": "round", "stroke-opacity": opacity }
+      );
+    };
+    s += stripe(-1, "#ffffff", T["opacity-light"]) + stripe(1, "#000000", T["opacity-shade"]);
+    if (props == null ? void 0 : props.failed) {
+      const centre = w / 2;
+      s += el("ellipse", {
+        cx: centre,
+        cy: y,
+        rx: 2.6 * mm,
+        ry: 1.06 * mm,
+        fill: sheen("glow", T["band-brown"]),
+        "data-damage": "scorch"
+      });
+      s += el("ellipse", { cx: centre, cy: y, rx: 1.45 * mm, ry: mm, fill: sheen("glow", T["chip-edge"]) });
+      s += path(`M${at(2.9, -0.96)}L${at(3.28, -0.4)}L${at(3, 0.16)}L${at(3.34, 0.45)}L${at(3.1, 0.92)}`, "none", {
+        stroke: T["chip-edge"],
+        "stroke-width": 0.21 * mm
+      });
+      for (const [x, dy] of [
+        [2.7, 0.5],
+        [3.74, -0.44],
+        [3.65, 0.55],
+        [2.45, -0.12]
+      ])
+        s += circle(bx + x * mm, y + dy * mm, 0.08 * mm, T["chip-edge"]);
+    }
     s += flow(0, y, bx, y, live.flow, "flow-1") + flow(bx + bw, y, w, y, live.flow, "flow-2");
     if (live.probe) s += probe(live.probe === "2" ? w : 0, y);
-    return art(w, h, `${formatOhms(value)} resistor${heat > 0.8 ? ", hot" : ""}`, s, [
+    return art(w, h, `${formatOhms(value)} resistor${(props == null ? void 0 : props.failed) ? ", burned out" : heat > 0.8 ? ", hot" : ""}`, s, [
       { name: "1", x: 0, y },
       { name: "2", x: w, y }
     ]);
@@ -1200,6 +1355,10 @@ var PartsKit = (() => {
     });
     return s;
   }
+  function ledPadding(r, top, cx) {
+    const side = Math.ceil(3 * r - cx);
+    return [Math.ceil(3 * r - (top + r + 1.5)), side, 2, side];
+  }
   function led(props) {
     props = props || {};
     const T = tokens();
@@ -1207,7 +1366,7 @@ var PartsKit = (() => {
     const w = 3.2 * p;
     const h = 6.2 * p;
     const color = lensColor(T, props.color || "red");
-    const on2 = !!props.on;
+    const on2 = !!props.on && !props.failed;
     const b = on2 ? props.brightness === void 0 ? 1 : Math.max(0, Math.min(1, props.brightness)) : 0;
     const L = shine(b);
     let s = "";
@@ -1338,18 +1497,32 @@ var PartsKit = (() => {
           "fill-opacity": r2(L.bloom)
         });
     }
+    if (props.failed) {
+      s += circle(barC, cupTop, 5, sheen("glow", T["band-brown"]), { "fill-opacity": 0.8, "data-damage": "die" });
+      s += circle(barC, cupTop, 2, T["band-black"]) + path(`M${r2(barC)} ${r2(cupTop)}l2 -3 -0.65 -1.2 2 -1.8`, "none", {
+        stroke: T["chip-edge"],
+        "stroke-width": 0.8
+      });
+    }
     s += path(dome, sheen("dome"), { "fill-opacity": on2 ? 0.7 : 0.8 });
     s += path(dome, "none", { stroke: T["plastic-grey-edge"], "stroke-width": T["stroke-fine"], "stroke-opacity": 0.8 });
     const fx0 = toC > 0 ? x0 - 0.4 * mm : x0;
     const fx1 = toC > 0 ? x1 : x1 + 0.4 * mm;
     s += flange(T, fx0, fx1, base, flangeH, color, on2 ? r2(0.6 + 0.4 * L.lens) : 0.6, toC < 0);
-    const live = props.live || {};
+    const live = props.failed ? {} : props.live || {};
     s += flow(xa, h, xa, legTop + 1, live.flow, "flow-a") + flow(xc, legTop + 1, xc, h, live.flow, "flow-c");
     if (live.probe) s += probe(live.probe === "K" || live.probe === "C" ? xc : xa, h);
-    return art(w, h, `${props.color || "red"} LED${on2 ? ", lit" : ""}`, s, [
-      { name: "A", x: xa, y: h },
-      { name: "K", x: xc, y: h }
-    ]);
+    return art(
+      w,
+      h,
+      `${props.color || "red"} LED${props.failed ? ", burned out" : on2 ? ", lit" : ""}`,
+      s,
+      [
+        { name: "A", role: "anode", aliases: ["Anode"], polarity: "positive", x: xa, y: h },
+        { name: "K", role: "cathode", aliases: ["Cathode"], polarity: "negative", x: xc, y: h }
+      ],
+      ledPadding(r, top, cx)
+    );
   }
   function mixHex(a, b, t) {
     const k = Math.max(0, Math.min(1, t));
@@ -1532,11 +1705,13 @@ var PartsKit = (() => {
     const T = tokens();
     const p = T.pitch;
     const mm = p / 2.54;
+    if (props.kind === "film" || props.kind === "tantalum") return dippedCapacitor(props);
     const kind = props.kind === "ceramic" ? "ceramic" : "electrolytic";
-    const w = 2 * p;
+    const large = kind === "electrolytic" && props.diameter === 8;
+    const w = (large ? 3.4 : 2) * p;
     let s = "";
-    const xa = 0.5 * p;
-    const xc = 1.5 * p;
+    const xa = w / 2 - p / 2;
+    const xc = w / 2 + p / 2;
     if (kind === "ceramic") {
       const h = 4 * p;
       const cx = p;
@@ -1562,17 +1737,17 @@ var PartsKit = (() => {
         "fill-opacity": 0.3,
         transform: `rotate(-25 ${r2(cx - r * 0.3)} ${r2(cy - r * 0.35)})`
       });
-      s += text(cx, cy + 1.6, props.code || "104", PIN_LABEL, T["plastic-black-edge"]);
-      return art(w, h, `ceramic capacitor ${props.code || "104"}`, s, [
+      if (props.code !== "") s += text(cx, cy + 1.6, props.code || "104", PIN_LABEL, T["plastic-black-edge"]);
+      return art(w, h, props.code === "" ? "Ceramic capacitor" : `ceramic capacitor ${props.code || "104"}`, s, [
         { name: "1", x: xa, y: h },
         { name: "2", x: xc, y: h }
       ]);
     }
-    const hh = 6 * p;
-    const cw = 5 * mm;
+    const hh = (large ? 7 : 6) * p;
+    const cw = (large ? 8 : 5) * mm;
     const x0 = (w - cw) / 2;
     const top = 1.2;
-    const bottom = top + 11 * mm;
+    const bottom = top + (large ? 12 : 11) * mm;
     s += wire(xa, bottom - 0.6, xa, hh) + wire(xc, bottom - 0.6, xc, hh);
     s += tag(
       "body",
@@ -1593,7 +1768,13 @@ var PartsKit = (() => {
     s += rect(x0 + 1.2, top + 2.4, cw - 2.4, 0.6, "#ffffff", { "fill-opacity": 0.25 });
     s += rect(x0, bottom - 2.6, cw, 2.6, "#000000", { rx: 1.5, "fill-opacity": 0.25 });
     s += shadeV(x0, top + 3.2, cw, bottom - top - 6);
-    s += text(x0 + cw * 0.3, top + (bottom - top) * 0.6, "+", 5.6, T["cap-stripe"], { "font-weight": 700 });
+    s += text(x0 + cw * 0.3, top + (bottom - top) * (props.marking ? 0.75 : 0.6), "+", 5.6, T["cap-stripe"], {
+      "font-weight": 700
+    });
+    if (props.marking)
+      s += text(x0 + cw * 0.36, top + 13, String(props.marking).slice(0, 6), 4.5, T["cap-stripe"], {
+        transform: `rotate(-90 ${r2(x0 + cw * 0.36)} ${r2(top + 13)})`
+      });
     return art(w, hh, "electrolytic capacitor", s, [
       { name: "+", x: xa, y: hh },
       { name: "-", x: xc, y: hh }
@@ -1610,11 +1791,12 @@ var PartsKit = (() => {
     const cy = 2.5 * p;
     const r = 6 * mm;
     let s = "";
-    const legTop = cy + r - 2;
+    const legTop = cy + r / 2;
     s += wire(p, legTop, p, h) + wire(4 * p, legTop, 4 * p, h);
     s += tag("body", circle(cx, cy, r, T["plastic-black"], edge(T, T["plastic-black-edge"])));
-    s += circle(cx, cy, r * 0.86, "#000000", { "fill-opacity": 0.35 });
-    s += circle(cx, cy, r * 0.86, "none", { stroke: "#ffffff", "stroke-width": 0.5, "stroke-opacity": 0.12 });
+    s += circle(cx, cy, r - 1.2, T["plastic-grey-edge"], edge(T, T["plastic-grey"], 0.65));
+    s += circle(cx, cy + 0.5, r - 2.4, T["plastic-black"], edge(T, T["plastic-black-edge"]));
+    s += circle(cx, cy, r - 3, sheen("lens"), { "fill-opacity": 0.32 });
     if (props.sealed)
       s += tag(
         "seal",
@@ -1625,15 +1807,21 @@ var PartsKit = (() => {
         })
       );
     else {
-      s += circle(cx, cy, r * 0.5, T["plastic-black"], edge(T, T["plastic-black-edge"], T["stroke-fine"]));
-      s += circle(cx, cy, 1.1 * mm, T.cavity);
+      s += circle(cx, cy, r * 0.42, T["plastic-black"], edge(T, T["plastic-grey-edge"], 0.7));
+      s += circle(cx, cy, 1.45 * mm, T["plastic-black-edge"], edge(T, T["plastic-grey"], 0.6));
+      s += circle(cx, cy + 0.65, 1.1 * mm, T.cavity);
+      s += path(`M${r2(cx - 3)} ${r2(cy + 2)}q3 3 6 0`, "none", {
+        stroke: T.brass,
+        "stroke-width": 0.7,
+        "stroke-opacity": 0.6
+      });
     }
     s += path(
       `M${r2(cx - r * 0.72)} ${r2(cy - r * 0.3)}A${r2(r * 0.78)} ${r2(r * 0.78)} 0 0 1 ${r2(cx - r * 0.3)} ${r2(cy - r * 0.72)}`,
       "none",
       { stroke: "#ffffff", "stroke-width": 1.3, "stroke-linecap": "round", "stroke-opacity": 0.2 }
     );
-    s += text(cx - r * 0.64, cy + r * 0.62, "+", 5, T["chip-print"]);
+    s += text(cx - r * 0.56, cy + r * 0.65, "+", 8, T["chip-print"], { "font-weight": 700 });
     const live = props.live || {};
     s += flow(p, h, p, legTop, live.flow, "flow-1") + flow(4 * p, legTop, 4 * p, h, live.flow, "flow-2");
     if (live.probe) s += probe(live.probe === "-" || live.probe === "2" ? 4 * p : p, h);
@@ -1767,10 +1955,11 @@ var PartsKit = (() => {
       s,
       xs.map((x, i) => {
         return { name: names[i], x, y: legEnd(i) };
-      })
+      }),
+      ledPadding(r, top, cx)
     );
   }
-  function cylinderCell(T, x, y, w, h, up, wrap) {
+  function cylinderCell(T, x, y, w, h, up, wrap, rechargeable) {
     const nub = Math.min(w * 0.4, 5.5 * (T.pitch / 2.54));
     const nubH = 1.2 * (T.pitch / 2.54);
     const top = up ? y + nubH : y;
@@ -1785,37 +1974,55 @@ var PartsKit = (() => {
       edge(T, T["metal-edge"], T["stroke-fine"])
     );
     s += rect(x, top, w, bodyH, T[wrap], Object.assign({ rx: w * 0.12 }, edge(T, T["plastic-black-edge"])));
-    s += rect(x + 0.4, top + bodyH * 0.3, w - 0.8, bodyH * 0.4, T["plastic-black"], { "fill-opacity": 0.35 });
-    s += rect(x + 0.4, up ? top + 0.4 : top + bodyH - 2.2, w - 0.8, 1.8, T.metal, { rx: 0.6, "fill-opacity": 0.8 });
-    s += rect(x + w * 0.14, top + 1.2, w * 0.16, bodyH - 2.4, "#ffffff", {
-      rx: w * 0.08,
-      "fill-opacity": T["opacity-light"]
-    });
-    s += rect(x + w * 0.72, top + 1.2, w * 0.18, bodyH - 2.4, "#000000", {
-      rx: w * 0.09,
-      "fill-opacity": T["opacity-shade"]
-    });
-    s += text(x + w / 2, up ? top + bodyH * 0.2 + 2 : top + bodyH * 0.8 + 2, up ? "+" : "−", 5.6, T["chip-print"], {
+    const shoulder = bodyH * 0.24;
+    const bandY = up ? top + shoulder : top + bodyH - shoulder;
+    const mid = x + w / 2;
+    s += rect(x + 0.5, up ? top + 2 : bandY, w - 1, shoulder - 2, T["plastic-black"], { rx: 2, "fill-opacity": 0.48 });
+    s += rect(x + 0.5, bandY - 1, w - 1, 2, T.brass);
+    for (const dy of [0, bodyH - 3]) {
+      s += rect(x + 2, top + dy, w - 4, 3, T.metal, { rx: 1 });
+      s += rect(x + 2, top + dy, w - 4, 3, sheen("metal"), { rx: 1 });
+    }
+    for (const [left, span, paint2, opacity] of [
+      [0.025, 0.08, "#000000", 0.16],
+      [0.14, 0.24, "#ffffff", 0.11],
+      [0.19, 0.08, "#ffffff", 0.24],
+      [0.67, 0.3, "#000000", 0.12],
+      [0.82, 0.15, "#000000", 0.2]
+    ])
+      s += rect(x + w * left, top + 2, w * span, bodyH - 4, paint2, { rx: 2, "fill-opacity": opacity });
+    for (const positive of [true, false]) {
+      const markY = top + bodyH * (positive === up ? 0.12 : 0.88);
+      s += text(mid, markY + w * 0.115, positive ? "+" : "−", w * 0.36, T["chip-print"], { "font-weight": 700 });
+    }
+    s += text(mid, top + bodyH / 2 + 3, w > 16 * T.pitch / 2.54 ? "18650" : "AA", w * 0.21, T["chip-print"], {
       "font-weight": 700
     });
+    if (rechargeable) s += text(mid, top + bodyH / 2 + 14, "NiMH", 6.5, T["chip-print"]);
     return s;
   }
-  function lead(T, x, y0, y1, colour) {
+  function lead(T, x, y0, y1, colour, anchor) {
     const tin = y1 + 0.9 * T.pitch;
-    return line(x, y0, x, tin, T[`${colour}-edge`], T["leg-width"] + 1.4) + line(x, y0, x, tin, T[colour], T["leg-width"] + 0.4) + wire(x, tin, x, y1);
+    const bend = (x === T.pitch ? 0.69 : 0.31) * (y0 - tin) + tin;
+    const d = anchor === x ? `M${r2(x)} ${r2(tin)}V${r2(y0)}` : `M${r2(x)} ${r2(tin)}Q${r2(x)} ${r2(bend)} ${r2(x + 7)} ${r2(bend)}H${r2(anchor - 7)}Q${r2(anchor)} ${r2(bend)} ${r2(anchor)} ${r2(y0)}`;
+    const insulation = (stroke, width) => path(d, "none", { stroke, "stroke-width": width, "stroke-linecap": "round" });
+    return insulation(T["metal-edge"], T["leg-width"] + 1.5) + insulation(T[colour], T["leg-width"] + 0.4) + tag("leg", wire(x, tin, x, y1));
   }
   function batteryHolder(props) {
     props = props || {};
     const T = tokens();
     const p = T.pitch;
     const mm = p / 2.54;
-    const kind = HOLDERS[props.cells] ? props.cells : "4xAA";
-    const spec = HOLDERS[kind];
+    const kind = Object.hasOwn(BATTERY_HOLDERS, props.cells) ? props.cells : "4xAA";
+    const spec = BATTERY_HOLDERS[kind];
+    const voltage = Number.isFinite(props.voltage) ? props.voltage : spec.voltage;
+    const rating = `${spec.label}  ${voltage}V`;
+    const coin = spec.cells === 1;
     const trayTop = 3 * p;
     let s = "";
     let w;
     let h;
-    if (kind === "CR2032") {
+    if (coin) {
       const r = 12 * mm;
       w = Math.max(3 * p, 2 * r + 2 * p);
       h = trayTop + 2 * r + 0.6 * p;
@@ -1835,8 +2042,15 @@ var PartsKit = (() => {
       s += circle(cx, cy, spec.d / 2 * mm, T.metal, edge(T, T["metal-edge"]));
       s += circle(cx, cy, spec.d / 2 * mm, sheen("metal"), { "fill-opacity": 0.6 });
       s += circle(cx, cy, (spec.d / 2 - 1.2) * mm, "none", { stroke: T["metal-edge"], "stroke-width": T["stroke-fine"] });
-      s += text(cx, cy - 1, "CR2032", 5, T["plastic-grey"], { "font-weight": 600 });
-      s += text(cx, cy + 6, "3V  +", 4.4, T["plastic-grey"]);
+      s += text(cx, cy - 1, spec.label, 5, T["plastic-grey"], { "font-weight": 600 });
+      s += text(
+        cx,
+        cy + 6,
+        `${voltage}V  +`,
+        4.4,
+        T["plastic-grey"],
+        String(voltage).length > 7 ? { textLength: 36, lengthAdjust: "spacingAndGlyphs" } : {}
+      );
       s += rect(
         cx - 2 * mm,
         trayTop - 0.2 * p,
@@ -1865,7 +2079,7 @@ var PartsKit = (() => {
         )
       );
       s += bevel(T, 0.4, trayTop, w - 0.8, trayH, 1.6, 1.6 * mm);
-      const wrap = spec.d > 15 ? "plastic-blue" : "pcb-teal";
+      const wrap = spec.d > 15 ? "plastic-blue" : spec.chemistry === "NiMH" ? "pcb-green" : "pcb-teal";
       for (let i = 0; i < spec.cells; i++) {
         const x = wall + i * pitch + 0.4 * mm;
         const y = trayTop + wall + contact;
@@ -1875,32 +2089,72 @@ var PartsKit = (() => {
           "fill-opacity": 0.3
         });
         const springY = up ? y + spec.l * mm : trayTop + wall;
-        for (let k = 0; k < 4; k++)
-          s += line(
-            x + cellW * 0.25,
-            springY + (k + 0.5) * (contact / 4),
-            x + cellW * 0.75,
-            springY + (k + 0.9) * (contact / 4),
-            T.metal,
-            0.8
-          );
+        const mx = x + cellW / 2;
+        for (let k = 0; k < 4; k++) {
+          const a = cellW * (0.19 + 0.035 * (up ? k : 3 - k));
+          const sy = springY + k * contact / 4;
+          s += line(mx + a, sy, mx - a, sy + contact / 8, T["metal-edge"], 1.4);
+          s += line(mx - a, sy + contact / 8, mx + a, sy + contact / 4, T.metal, 1.8);
+        }
         const plateY = up ? trayTop + wall + contact - 1.2 : y + spec.l * mm + 0.2;
         s += rect(x + cellW * 0.2, plateY, cellW * 0.6, 1, T.metal, { rx: 0.3 });
-        s += cylinderCell(T, x, y, cellW, spec.l * mm, up, wrap);
+        s += cylinderCell(T, x, y, cellW, spec.l * mm, up, wrap, spec.chemistry === "NiMH");
       }
-      s += text(w / 2, h - wall - 0.8, spec.label, 4.4, T["plastic-grey"]);
+      s += text(
+        w / 2,
+        h - 1.5,
+        rating,
+        4.4,
+        T.metal,
+        rating.length * 3 > w - 10 ? { textLength: w - 10, lengthAdjust: "spacingAndGlyphs" } : {}
+      );
     }
-    s += tag("leg", lead(T, p, trayTop + 1.5, 0, "plastic-red"));
-    s += tag("leg", lead(T, 2 * p, trayTop + 1.5, 0, "plastic-black"));
-    return art(w, h, `Battery holder, ${spec.label}`, s, [
+    const start = coin ? w / 2 - p / 2 : p;
+    for (const [i, colour] of ["plastic-red", "plastic-black"].entries()) {
+      const x = start + i * p;
+      s += lead(T, (i + 1) * p, trayTop + 2, 0, colour, x);
+      s += rect(x - 3.2, trayTop - 1, 6.4, 5, T["plastic-black"], { rx: 1, ...edge(T, T["metal-edge"], 0.6) });
+      s += line(x - 2, trayTop + 1, x + 2, trayTop + 1, T["plastic-grey"], 0.9);
+    }
+    return art(w, h, `Battery holder, ${rating}`, s, [
       { name: "+", x: p, y: 0 },
       { name: "-", x: 2 * p, y: 0 }
     ]);
   }
-  var BANDS, FILAMENT_DIM, FILAMENT_WARM, FILAMENT_HOT, FILAMENT_COLD, BULB_LIGHT, HOLDERS;
+  function dippedCapacitor({ kind, marking }) {
+    const T = tokens(), p = T.pitch;
+    const bead = kind === "tantalum", w = (bead ? 2.4 : 4.4) * p, h = 5 * p, c = w / 2;
+    const lead2 = (bead ? 0.5 : 1.5) * p;
+    const code = String(marking != null ? marking : bead ? "106" : "104J").slice(0, 6);
+    let s = wire(c - lead2, 2 * p, c - lead2, h) + wire(c + lead2, 2 * p, c + lead2, h);
+    if (bead) {
+      const d = `M${c} 1 C1 1 0 15 3 24 Q4 29 5 31 Q7 33 ${c} 29 Q17 33 18 31 Q22 24 21 13 Q21 1 ${c} 1Z`;
+      s += tag("body", path(d, T["plastic-amber"], edge(T, T["band-brown"], 0.85)));
+      s += path("M5 12Q6 5 11 4", "none", {
+        stroke: "#fff",
+        "stroke-width": 2,
+        "stroke-linecap": "round",
+        "stroke-opacity": 0.5
+      });
+      s += path("M4 24Q12 28 20 23L18 30Q17 31 12 28Q6 31 4 24Z", T["band-brown"], { "fill-opacity": 0.26 });
+      s += text(c - 4.8, 24, "+", 7, T["chip-edge"], { "font-weight": 700 });
+    } else {
+      s += tag("body", rect(1, 1, w - 2, 25, T["plastic-red"], { rx: 2, ...edge(T, T["plastic-red-edge"], 0.8) }));
+      s += bevel(T, 1, 1, w - 2, 25, 2, 2);
+      s += line(3, 5, w - 3, 5, "#fff", 0.8, { "stroke-opacity": 0.4 });
+      s += rect(2, 22, w - 4, 3, T["plastic-red-edge"], { rx: 1, "fill-opacity": 0.45 });
+    }
+    s += text(c, bead ? 16 : 17, code, bead ? 4.5 : 6, bead ? T["chip-edge"] : T.silk, { "font-weight": 600 });
+    return art(w, h, `${bead ? "Tantalum" : "Film"} capacitor ${code}`, s, [
+      { name: bead ? "+" : "1", x: c - lead2, y: h },
+      { name: bead ? "-" : "2", x: c + lead2, y: h }
+    ]);
+  }
+  var BANDS, FILAMENT_DIM, FILAMENT_WARM, FILAMENT_HOT, FILAMENT_COLD, BULB_LIGHT;
   var init_passives = __esm({
     "src/passives.js"() {
       init_core();
+      init_batteries();
       init_pieces();
       BANDS = [
         "band-black",
@@ -1919,13 +2173,6 @@ var PartsKit = (() => {
       FILAMENT_HOT = "#fff3cc";
       FILAMENT_COLD = "#3b4146";
       BULB_LIGHT = "#ffb84d";
-      HOLDERS = {
-        "2xAA": { cells: 2, d: 14.5, l: 50.5, label: "2 × AA  3V" },
-        "4xAA": { cells: 4, d: 14.5, l: 50.5, label: "4 × AA  6V" },
-        "6xAA": { cells: 6, d: 14.5, l: 50.5, label: "6 × AA  9V" },
-        "2x18650": { cells: 2, d: 18.6, l: 65, label: "2 × 18650  7.4V" },
-        CR2032: { cells: 1, d: 20, l: 3.2, label: "CR2032  3V" }
-      };
     }
   });
 
@@ -2255,9 +2502,16 @@ var PartsKit = (() => {
   }
   function unoUsbEnd(T, f, fin, X, Y, L, ind, noReset) {
     let s = "";
+    for (const offset of [-0.42, 0.42])
+      s += trace(T, fin, [
+        [X(9), Y(14.8 + offset)],
+        [X(11.1), Y(14.8 + offset)],
+        [X(12.4), Y(13.5 + offset)],
+        [X(14), Y(13.5 + offset)]
+      ]);
     s += tag(
       "usb",
-      rect(X(-4.2), Y(9.4), L(14.25), L(11.8), T.metal, Object.assign({ rx: 1.2 }, edge(T, T["metal-edge"]))) + rect(X(-4.2), Y(9.4), L(14.25), L(11.8), sheen("metal"), { rx: 1.2, "fill-opacity": 0.7 }) + rect(X(2.4), Y(10.4), L(2.2), L(0.7), T.cavity, { rx: 0.3 }) + rect(X(2.4), Y(19.5), L(2.2), L(0.7), T.cavity, { rx: 0.3 }) + rect(X(-4.2), Y(9.4), L(14.25), L(2.4), "#ffffff", { rx: 1.2, "fill-opacity": T["opacity-light"] * 0.6 }) + rect(X(-4.2), Y(19), L(14.25), L(2.2), "#000000", { rx: 1.2, "fill-opacity": T["opacity-shade"] }) + line(X(6.2), Y(9.6), X(6.2), Y(21), T["metal-edge"], T["stroke-fine"]) + rect(X(-3.6), Y(11.2), L(5.4), L(8.2), T["plastic-black"], { rx: 0.9 }) + rect(X(-2.8), Y(12.8), L(3.6), L(5), T["plastic-white"], { rx: 0.5, "fill-opacity": 0.85 })
+      rect(X(-4.2), Y(9.4), L(14.25), L(11.8), T.metal, Object.assign({ rx: 1.2 }, edge(T, T["metal-edge"]))) + rect(X(-4.2), Y(9.4), L(14.25), L(11.8), sheen("metal"), { rx: 1.2, "fill-opacity": 0.7 }) + rect(X(2.4), Y(10.4), L(2.2), L(0.7), T.cavity, { rx: 0.3 }) + rect(X(2.4), Y(19.5), L(2.2), L(0.7), T.cavity, { rx: 0.3 }) + rect(X(-4.2), Y(9.4), L(14.25), L(2.4), "#ffffff", { rx: 1.2, "fill-opacity": T["opacity-light"] * 0.6 }) + rect(X(-4.2), Y(19), L(14.25), L(2.2), "#000000", { rx: 1.2, "fill-opacity": T["opacity-shade"] }) + bevel(T, X(-4.2), Y(9.4), L(14.25), L(11.8), 1.25, 1.2) + rect(X(7.4), Y(11.4), L(1.8), L(7.8), T["metal-edge"], { rx: 0.45 }) + rect(X(7.55), Y(11.55), L(1.65), L(7.5), T.metal, { rx: 0.35 }) + line(X(6.2), Y(9.6), X(6.2), Y(21), T["metal-edge"], T["stroke-fine"]) + rect(X(-3.6), Y(11.2), L(5.4), L(8.2), T["plastic-black"], { rx: 0.9 }) + rect(X(-2.8), Y(12.8), L(3.6), L(5), T["plastic-white"], { rx: 0.5, "fill-opacity": 0.85 })
     );
     s += text(X(6.8), Y(24.8), "USB", PIN_LABEL, f.silk);
     s += tag(
@@ -2269,10 +2523,17 @@ var PartsKit = (() => {
         L(3.2),
         T["band-yellow"],
         Object.assign({ rx: 0.4 }, edge(T, T["resistor-body-edge"], T["stroke-fine"]))
-      )
+      ) + rect(X(0.9), Y(22.5), L(0.65), L(3.2), T.lead, { rx: 0.4 }) + rect(X(4.75), Y(22.5), L(0.65), L(3.2), T.lead, { rx: 0.4 }) + bevel(T, X(0.9), Y(22.5), L(4.5), L(3.2), 0.8, 0.4)
     );
     if (!noReset) s += resetButton(T, f, X, Y, L, 4, 1.5);
     s += tag("icsp", holeGrid(T, [11.6, 14.14, 16.68].map(X), [5.67, 8.21].map(Y), L(0.9), L(0.4)));
+    for (let i = 0; i < 8; i++) {
+      const t = 0.9 + 0.6 * i;
+      for (const edgeOffset of [-0.35, 5.8]) {
+        s += rect(X(13.5 + t), Y(10.5 + edgeOffset), L(0.28), L(0.55), T.metal, { rx: 0.18 });
+        s += rect(X(13.5 + edgeOffset), Y(10.5 + t), L(0.55), L(0.28), T.metal, { rx: 0.18 });
+      }
+    }
     s += tag(
       "chip",
       rect(
@@ -2282,7 +2543,7 @@ var PartsKit = (() => {
         L(6),
         T.chip,
         Object.assign({ rx: 0.6 }, edge(T, T["chip-edge"], T["stroke-detail"]))
-      ) + circle(X(14.3), Y(11.3), 0.6, T["chip-print"])
+      ) + bevel(T, X(13.5), Y(10.5), L(6), L(6), 1.1, 0.6) + circle(X(14.3), Y(11.3), 0.6, T["chip-print"])
     );
     s += smd(T, "crystal", X(21), Y(11.2), true) + smd(T, "capacitor", X(21.2), Y(14.6), true) + smd(T, "capacitor", X(23.7), Y(14.6), true);
     [
@@ -2321,18 +2582,19 @@ var PartsKit = (() => {
         L(4.6),
         T.metal,
         Object.assign({ rx: 0.5 }, edge(T, T["metal-edge"], T["stroke-fine"]))
-      ) + circle(
+      ) + rect(X(x + 0.7), Y(y + 0.7), L(4.6), L(4.6), sheen("metal"), { rx: 0.5 }) + circle(
         X(x + 3),
         Y(y + 3),
         L(1.5),
         T["lens-red"],
         Object.assign({ "data-hook": "reset-button" }, edge(T, T["plastic-black-edge"], T["stroke-fine"]))
-      )
+      ) + circle(X(x + 3), Y(y + 3), L(1.5), sheen("lens"), { "pointer-events": "none" })
     ) + text(X(x + 3), Y(y + 7.45), "RESET", PIN_LABEL, f.silk);
   }
   function unoPowerEnd(T, f, X, Y, L, withCrystal) {
     let s = "";
     s += sot223(T, [X(15), Y(24.2), L(4.8), L(1.6)], [X(14.5), Y(25.6), L(5.8), L(5)]);
+    for (const dx of [15.1, 17.4, 19.7]) s += rect(X(dx - 0.35), Y(30.55), L(0.7), L(1.15), T.lead, { rx: 0.35 });
     if (withCrystal)
       s += tag(
         "crystal",
@@ -2343,7 +2605,10 @@ var PartsKit = (() => {
           L(4.7),
           T.metal,
           Object.assign({ rx: L(2.35) }, edge(T, T["metal-edge"], T["stroke-fine"]))
-        )
+        ) + rect(X(16.5), Y(32.7), L(10.5), L(3.7), sheen("metal"), {
+          rx: L(1.85),
+          ...edge(T, T["metal-edge"], T["stroke-fine"])
+        })
       );
     if (withCrystal) s += smd(T, "capacitor", X(21), Y(38.2), true) + smd(T, "capacitor", X(24.2), Y(38.2), true);
     s += capTop(T, X(16.6), Y(46), L(3.15)) + capTop(T, X(23.4), Y(46), L(3.15));
@@ -2356,7 +2621,7 @@ var PartsKit = (() => {
         L(13.4),
         T["plastic-black"],
         Object.assign({ rx: 1.2 }, edge(T, T["plastic-black-edge"]))
-      ) + rect(X(-2.5), Y(38.6), L(14.5), L(2), "#ffffff", { rx: 1.2, "fill-opacity": 0.08 }) + circle(X(1.4), Y(45.3), L(3.3), T.metal, edge(T, T["metal-edge"])) + circle(X(1.4), Y(45.3), L(2.2), T.cavity) + circle(X(1.4), Y(45.3), L(0.75), T.metal)
+      ) + bevel(T, X(-2.5), Y(38.6), L(14.5), L(13.4), 2, 1.2) + rect(X(5.65), Y(39.2), L(0.6), L(12.2), T["plastic-black-edge"]) + rect(X(7.45), Y(43.5), L(3), L(3.6), T["metal-edge"], { rx: 0.6 }) + rect(X(7.7), Y(43.65), L(2.5), L(3.3), T.metal, { rx: 0.4 }) + circle(X(1.4), Y(45.3), L(3.3), T.metal, edge(T, T["metal-edge"])) + circle(X(1.4), Y(45.3), L(3.3), sheen("metal")) + circle(X(1.4), Y(45.3), L(2.2), T.cavity) + circle(X(1.4), Y(45.3), L(0.75), T.metal)
     );
     s += text(X(7), Y(37.2), "PWR", PIN_LABEL, f.silk);
     return s;
@@ -2432,6 +2697,22 @@ var PartsKit = (() => {
     };
     traceRow(top, tx, topY, 1);
     traceRow(bottom, bx, botY, -1);
+    for (let i = 0; i < 14; i++) {
+      const x = X(28.5) + (i + 0.5) * p;
+      const reach = i < 4 ? 7 + i : 2.5 + i % 4 * 0.28;
+      s += trace(T, fin, [
+        [x, Y(33)],
+        [x, Y(31.5)],
+        [x - L(1.1), Y(30.4)],
+        [x - L(1.1), Y(32 - reach)]
+      ]);
+      s += trace(T, fin, [
+        [x, Y(39)],
+        [x, Y(40.2)],
+        [x + L(0.9), Y(41.1)],
+        [x + L(0.9), Y(42)]
+      ]);
+    }
     [
       [9, 29],
       [24, 25.5],
@@ -2575,7 +2856,12 @@ var PartsKit = (() => {
   }
   function shieldCan(T, x, y, w, h) {
     const p = T.pitch;
-    return tag("module", rect(x, y, w, h, T.metal, Object.assign({ rx: 1.2 }, edge(T, T["metal-edge"])))) + rect(x, y, w, 1 * p, "#ffffff", { rx: 1.2, "fill-opacity": 0.22 }) + rect(x, y + h - 0.7 * p, w, 0.7 * p, "#000000", { rx: 1, "fill-opacity": 0.12 });
+    return tag("module", rect(x, y, w, h, T.metal, Object.assign({ rx: 1.2 }, edge(T, T["metal-edge"])))) + rect(x + 0.7, y + 0.7, w - 1.4, h - 1.4, sheen("metal"), { rx: 1, "fill-opacity": 0.85 }) + bevel(T, x, y, w, h, 1.4, 1.2) + rect(x + 1.9, y + 1.9, w - 3.8, h - 3.8, "none", {
+      rx: 1.8,
+      stroke: T["metal-edge"],
+      "stroke-width": 0.55,
+      "stroke-opacity": 0.8
+    }) + rect(x, y, w, 1 * p, "#ffffff", { rx: 1.2, "fill-opacity": 0.22 }) + rect(x, y + h - 0.7 * p, w, 0.7 * p, "#000000", { rx: 1, "fill-opacity": 0.12 });
   }
   function sot223(T, tab, body, radii = [0.3, 0.4]) {
     return tag(
@@ -2700,6 +2986,25 @@ var PartsKit = (() => {
     };
     traceRow(top, tx, topY, 1);
     traceRow(bottom, bx, botY, -1, bottomGaps);
+    for (let i = -4; i <= 4; i++) {
+      const offset = i * 1.2;
+      for (const side of [-1, 1]) {
+        const x = X(53 + offset);
+        const endY = Y(28 + side * 12);
+        s += trace(T, fin, [
+          [x, Y(28 + side * 7)],
+          [x, Y(28 + side * 8.5)],
+          [x + L(offset * 0.6), endY]
+        ]);
+      }
+      const y = Y(28 + offset);
+      s += trace(T, fin, [
+        [X(46), y],
+        [X(43), y],
+        [X(40), y + L(offset * 0.55)],
+        [X(33 + Math.abs(i)), y + L(offset * 0.55)]
+      ]);
+    }
     block.left.forEach((_, i) => {
       const y = topY + i * p;
       s += trace(T, fin, [
@@ -3576,6 +3881,22 @@ var PartsKit = (() => {
     const pins = [];
     const ind = { power: true, user: false, ...props.indicators };
     s += board({ width: w, height: h, finish: fin, holes: false, mark: { x: M(52), y: M(79), size: 0.7 * p } });
+    for (const [cx, cy, half] of [
+      [34.5, 15.3, 3.5],
+      [34.8, 56, 3.8]
+    ]) {
+      for (const side of [-1, 1])
+        for (let i = -3; i <= 3; i++) {
+          const start = cy + i * 0.86;
+          const end = cy + i * 1.6;
+          s += trace(T, fin, [
+            [M(cx + side * half), M(start)],
+            [M(cx + side * (half + 1.4)), M(start)],
+            [M(cx + side * (half + 1.4 + Math.abs(end - start))), M(end)],
+            [M(cx + side * (13.8 - Math.abs(i))), M(end)]
+          ]);
+        }
+    }
     const X0 = M(3.3);
     const top = M(32.8);
     const rowYof = function(r) {
@@ -4799,6 +5120,8 @@ var PartsKit = (() => {
     });
     const gx = bezelX + (bezelW - glassW) / 2;
     const gy = bezelY + (bezelH - glassH) / 2;
+    s += bevel(T, bezelX, bezelY, bezelW, bezelH, 2.2, T["radius-bezel"]);
+    s += glassRim(T, gx, gy, glassW, glassH);
     s += rect(gx, gy, glassW, glassH, blue ? T["lcd-blue"] : T["lcd-green"], { "data-hook": "glass", rx: 0.8 });
     s += rect(gx, gy, glassW, glassH, "none", {
       rx: 0.8,
@@ -4806,6 +5129,11 @@ var PartsKit = (() => {
       "stroke-width": 0.6,
       "stroke-opacity": 0.25
     });
+    s += rect(gx + 0.4, gy + 0.4, glassW - 0.8, glassH - 0.8, sheen("lens"), {
+      "fill-opacity": 0.24,
+      "pointer-events": "none"
+    });
+    s += rect(gx + 0.4, gy + 0.4, glassW - 0.8, 1.6, "#000000", { "fill-opacity": 0.18, "pointer-events": "none" });
     const ink = blue ? T["lcd-ink-light"] : T["lcd-ink"];
     const ox = gx + M.marginX * mmL;
     const oy = gy + M.marginY * mmL;
@@ -4889,6 +5217,7 @@ var PartsKit = (() => {
       "stroke-width": 0.5,
       "stroke-opacity": 0.1
     });
+    s += bevel(T, T["board-inset"], 1.4 * p + dy, w - 2 * T["board-inset"], 5.5 * p, 1.15, 1.2);
     const clamp3 = function(v) {
       v = Number(v);
       return v > 0 ? Math.min(1, v) : 0;
@@ -4910,7 +5239,7 @@ var PartsKit = (() => {
       const by = horizontal ? y - t / 2 : y;
       const bw = horizontal ? len : t;
       const bh = horizontal ? t : len;
-      return rect(bx, by, bw, bh, off, { rx: t / 2 }) + rect(bx, by, bw, bh, color, {
+      return rect(bx, by, bw, bh, off, { rx: t / 2, ...edge(T, T["plastic-black-edge"], 0.55) }) + rect(bx, by, bw, bh, color, {
         rx: t / 2,
         "fill-opacity": glow(lv),
         "data-segment": `${d}-${sgm}`,
@@ -5018,10 +5347,20 @@ var PartsKit = (() => {
     }).join("");
     return out ? el("g", { "data-hook": "picture", "data-width": px.width, "data-height": px.height }, out) : "";
   }
+  function glassRim(T, x, y, w, h) {
+    return rect(x - 0.9, y - 0.9, w + 1.8, h + 1.8, T["plastic-black-edge"], {
+      rx: 1.1,
+      ...edge(T, T["plastic-grey-edge"], 0.6)
+    }) + rect(x, y + h + 0.35, w, 0.8, T["metal-edge"], { "fill-opacity": 0.45 });
+  }
   function flexTab(T, x, y, w, h) {
     return tag(
       "smd",
-      rect(x, y, w, h, "#b8792f", Object.assign({ rx: 0.6 }, edge(T, "#8a5a20", T["stroke-fine"]))) + rect(x + 1, y, w - 2, h * 0.45, T["plastic-black"], { rx: 0.4 })
+      rect(x, y, w, h, "#b8792f", Object.assign({ rx: 0.6 }, edge(T, "#8a5a20", T["stroke-fine"]))) + rect(x + 1.4, y + 0.45, w - 2.8, h - 0.9, "none", {
+        stroke: T.brass,
+        "stroke-width": 0.65,
+        "stroke-dasharray": "1 1.2"
+      }) + rect(x + 1, y, w - 2, h * 0.45, T["plastic-black"], { rx: 0.4 })
     );
   }
   function oledBreakout(props) {
@@ -5071,6 +5410,7 @@ var PartsKit = (() => {
     const wh = 10.86 * mm;
     const wx = gx + (gw - ww) / 2;
     const wy = gy + 1.4 * mm;
+    s += bevel(T, gx, gy, gw, gh, 1.4, 1) + glassRim(T, wx, wy, ww, wh);
     s += rect(wx, wy, ww, wh, T.glass, { "data-hook": "display", "data-width": 128, "data-height": 64, rx: 0.5 });
     s += screenPicture(props, wx, wy, ww, wh, T["readout-text"]);
     if (props.caption)
@@ -5136,6 +5476,7 @@ var PartsKit = (() => {
     s += rect(gx + 1.5, gy + 1.5, gw - 3, 0.6 * mm, "#ffffff", { "fill-opacity": 0.1 });
     const ax = gx + (gw - aw) / 2;
     const ay = gy + 2 * mm;
+    s += bevel(T, gx, gy, gw, gh, 1.4, 1) + glassRim(T, ax, ay, aw, ah);
     s += rect(ax, ay, aw, ah, T.glass, { "data-hook": "display", "data-width": cols, "data-height": rows });
     s += screenPicture(props, ax, ay, aw, ah, T["readout-text"]);
     if (props.caption)
@@ -5221,6 +5562,7 @@ var PartsKit = (() => {
     const wh = G.wh * mm;
     const wx = G.wx * mm;
     const wy = G.wy * mm;
+    s += bevel(T, gx, gy, gw, gh, 1.6, 1) + glassRim(T, wx, wy, ww, wh);
     s += rect(wx, wy, ww, wh, T.glass, { "data-hook": "display", "data-width": 240, "data-height": 320, rx: 0.5 });
     s += rect(gx + 2, gy + gh - 5.6 * mm, gw - 4, 4.2 * mm, T["plastic-black"], { rx: 0.6 });
     s += rect(gx + 2, gy + 1.5, gw - 4, 0.8 * mm, "#ffffff", { "fill-opacity": 0.1 });
@@ -5321,6 +5663,7 @@ var PartsKit = (() => {
       "#c9d3bd",
       Object.assign({ "data-hook": "glass", rx: 0.8 }, edge(T, "#8d9a85", T["stroke-fine"]))
     );
+    s += bevel(T, gx, gy, gw, gh, 1.6, 0.8);
     s += rect(gx + 1.2 * mm, gy + gh - 5 * mm, gw - 2.4 * mm, 3.4 * mm, "#2a2f33", { rx: 0.6, "fill-opacity": 0.55 });
     const dw = 30 * mm;
     const dh = 20 * mm;
@@ -5369,6 +5712,7 @@ var PartsKit = (() => {
       rect(px, py, pw, ph, "#d9d7cf", Object.assign({ rx: 1 }, edge(T, T["metal-edge"], T["stroke-fine"])))
     );
     s += rect(px + M(0.4), py + M(0.4), M(3.4), ph - M(0.8), "#efeee8", { rx: 0.6 }) + rect(px + M(1.6), h / 2 - M(4), M(1), M(8), T.chip, { rx: 0.3 });
+    s += bevel(T, px, py, pw, ph, 1.3, 1);
     s += rect(px + M(4.2), py + M(0.6), pw - M(4.8), ph - M(1.2), "#f2f0ea", { "data-hook": "paper", rx: 0.8 });
     const dw = M(66.89);
     const dh = M(29.05);
@@ -5418,6 +5762,7 @@ var PartsKit = (() => {
           edge(T, T["plastic-black-edge"], T["stroke-fine"])
         )
       );
+      g += bevel(T, fx, fy, face, face, 1.2, 1.2);
       const pitch = 3.8 * mm;
       const ox = fx + (face - 7 * pitch) / 2;
       const oy = fy + (face - 7 * pitch) / 2;
@@ -5431,8 +5776,9 @@ var PartsKit = (() => {
             "data-led": `${k}-${r}-${c}`,
             "data-lit": isOn ? "true" : "false"
           });
-          g += circle(cx, cy, 0.8 * mm, isOn ? "#ffffff" : T["plastic-white-edge"], {
-            "fill-opacity": isOn ? 0.55 : 0.35
+          g += circle(cx, cy, 1.45 * mm, isOn ? sheen("hot") : sheen("lens"), {
+            "fill-opacity": isOn ? 0.85 : 0.55,
+            "pointer-events": "none"
           });
         }
       return tag("body", g);
@@ -5569,7 +5915,7 @@ var PartsKit = (() => {
         horizontal ? len : t,
         horizontal ? t : len,
         on2 ? color : off,
-        { rx: t / 2, "fill-opacity": on2 ? 1 : 0.6, "data-segment": `${d}-${sgm}`, "data-lit": on2 ? "true" : "false" }
+        { rx: t / 2, "fill-opacity": on2 ? 1 : 0.32, "data-segment": `${d}-${sgm}`, "data-lit": on2 ? "true" : "false" }
       );
     };
     const oy = fy + 1.1 * p;
@@ -5588,7 +5934,7 @@ var PartsKit = (() => {
       if (dp) {
         const pon = !!(props.dp && props.dp[d]);
         s += circle(ox + sw + 0.75 * p, oy + 2 * sh, 0.17 * p, pon ? color : off, {
-          "fill-opacity": pon ? 1 : 0.6,
+          "fill-opacity": pon ? 1 : 0.32,
           "data-segment": `${d}-7`,
           "data-lit": pon ? "true" : "false"
         });
@@ -5598,11 +5944,11 @@ var PartsKit = (() => {
       const cx = fx + 0.9 * p + 2 * cell + 0.05 * p;
       const con = !!props.colon;
       s += circle(cx, oy + sh * 0.55, 0.19 * p, con ? color : off, {
-        "fill-opacity": con ? 1 : 0.6,
+        "fill-opacity": con ? 1 : 0.32,
         "data-colon": "true",
         "data-lit": con ? "true" : "false"
       }) + circle(cx, oy + sh * 1.45, 0.19 * p, con ? color : off, {
-        "fill-opacity": con ? 1 : 0.6,
+        "fill-opacity": con ? 1 : 0.32,
         "data-colon": "true",
         "data-lit": con ? "true" : "false"
       });
@@ -5682,6 +6028,16 @@ var PartsKit = (() => {
     }
     return { fill: T["indicator-off"], level: 0 };
   }
+  function pixelHalo(x, y, scale, pc, L, round = false) {
+    const radius = scale * (HALO_MM * (0.5 + 0.5 * L.spread) + (round ? 0.2 : 0));
+    return tag(
+      "glow",
+      circle(x, y, r2(radius), L.level ? sheen("halo", pc.fill) : pc.fill, {
+        "fill-opacity": r2(0.8 * L.halo),
+        "pointer-events": "none"
+      })
+    );
+  }
   function pixelPackage(T, x, y, hook, c, size) {
     const mm = T.pitch / 2.54;
     const k = (size || 5) / 5;
@@ -5692,13 +6048,7 @@ var PartsKit = (() => {
     const die = function(dx, fill) {
       return rect(x + dx * k, y - 0.35 * mm * k, 0.6 * mm * k, 0.7 * mm * k, T[fill], { "fill-opacity": 0.55 });
     };
-    s += tag(
-      "glow",
-      circle(x, y, r2(mm * k * (2.2 + 2.2 * L.spread)), pc.fill, {
-        "fill-opacity": r2(0.5 * L.halo),
-        "pointer-events": "none"
-      })
-    );
+    s += pixelHalo(x, y, mm * k, pc, L);
     s += tag(
       "body",
       rect(
@@ -5745,7 +6095,10 @@ var PartsKit = (() => {
       stroke: T["plastic-black-edge"],
       "stroke-width": T["stroke-fine"]
     });
-    return art(w, h, `NeoPixel${pixelColor(T, props.color || props).level ? ", lit" : ""}`, s, pins);
+    const radius = HALO_MM * p / 2.54;
+    const dx = Math.ceil(radius - w / 2);
+    const dy = Math.ceil(radius - h / 2);
+    return art(w, h, `NeoPixel${pixelColor(T, props.color || props).level ? ", lit" : ""}`, s, pins, [dy, dx, dy, dx]);
   }
   function ledRing(props) {
     props = props || {};
@@ -5843,13 +6196,7 @@ var PartsKit = (() => {
       const L = shine(pc.level);
       let g = "";
       if (round) {
-        g += tag(
-          "glow",
-          circle(cx, cy, r2(mm * k * (2.4 + 2.2 * L.spread)), pc.fill, {
-            "fill-opacity": r2(0.5 * L.halo),
-            "pointer-events": "none"
-          })
-        );
+        g += pixelHalo(cx, cy, mm * k, pc, L, true);
         g += tag(
           "body",
           circle(cx, cy, 2.6 * mm * k, T["plastic-white"], edge(T, T["plastic-white-edge"], T["stroke-fine"])) + circle(cx, cy, 1.75 * mm * k, pc.fill, {
@@ -6119,11 +6466,12 @@ var PartsKit = (() => {
     if (cols >= 6) s += text(w / 2, y0 + (rows / 2 - 0.5) * pitch + 1.4, `${rows} x ${cols} RGB`, PIN_LABEL, f.silk);
     return art(w, h, `${rows} x ${cols} NeoPixel matrix`, s, pins);
   }
-  var LED_STRIP_MAX_PIXELS, STRIP_SIZES;
+  var HALO_MM, LED_STRIP_MAX_PIXELS, STRIP_SIZES;
   var init_pixels = __esm({
     "src/pixels.js"() {
       init_core();
       init_pieces();
+      HALO_MM = 4.4;
       LED_STRIP_MAX_PIXELS = 1024;
       STRIP_SIZES = { 5050: { step: 3, size: 5 }, 3535: { step: 2, size: 3.5 }, 2020: { step: 1.5, size: 2 } };
     }
@@ -6386,19 +6734,20 @@ var PartsKit = (() => {
       });
     }
     if (part !== "dual-can")
-      s += rect(0.5 * p, top - 0.25 * p, w - p, bottom - top + 0.5 * p, "none", {
+      s += rect(0.5 * p, top - 0.25 * p, w - p, bottom - top + 0.2 * p, "none", {
         rx: 1,
         stroke: f.silk,
         "stroke-width": T["stroke-fine"],
         "stroke-opacity": 0.55
       });
     const hdr = header({ x: startX, y: rowY, labels: names, side: "above", silk: f.silk, rotate: rotateLabels });
-    hdr.pins.forEach((pn, i) => {
-      const dx = (i - (names.length - 1) / 2) * 0.35 * p;
+    hdr.pins.forEach((pn) => {
+      const dx = Math.max(-0.7 * p, Math.min(0.7 * p, (cx - pn.x) * 0.4));
       s += trace(T, props.finish || "purple", [
-        [pn.x, pn.y],
-        [pn.x, rowY - 1.1 * p],
-        [pn.x + dx, bottom + 0.1 * p]
+        [pn.x, bottom - 0.15 * p],
+        [pn.x, bottom - 0.45 * p],
+        [pn.x + dx, bottom - 0.45 * p - Math.abs(dx)],
+        [pn.x + dx, mid]
       ]);
     });
     if (w >= 8 * p && part !== "sensor" && part !== "dome" && (part !== "dual-can" || w >= 14 * p))
@@ -6407,7 +6756,37 @@ var PartsKit = (() => {
       const half = Math.min(0.9 * p, (bottom - top) / 2 - 0.12 * p);
       const ic = props.ic || "soic";
       let chipS = "";
-      if (ic === "lga") {
+      if (ic === "tof") {
+        const x = cx - 2.2 * mm, y = mid - 1.2 * mm;
+        chipS += rect(x, y, 4.4 * mm, 2.4 * mm, T.chip, { rx: 1.1, ...edge(T, T["chip-edge"], 0.7) });
+        chipS += bevel(T, x, y, 4.4 * mm, 2.4 * mm, 0.75, 1.1);
+        for (const [offset, radius] of [
+          [-1.15, 0.72],
+          [1.2, 0.49]
+        ]) {
+          const lensX = cx + offset * mm;
+          chipS += circle(lensX, mid, radius * mm, T.glass, edge(T, T["metal-edge"], 0.5));
+          chipS += circle(lensX, mid, radius * mm - 0.35, sheen("lens"), { "fill-opacity": 0.9 });
+        }
+        chipS += line(cx + 0.45, y + 1.3, cx + 0.45, y + 2.4 * mm - 1.3, T["chip-edge"], 0.65);
+      } else if (ic === "optical") {
+        const x = cx - 2.8 * mm;
+        const y = mid - 1.65 * mm;
+        chipS += rect(x, y, 5.6 * mm, 3.3 * mm, T.chip, { rx: 0.65, ...edge(T, T["chip-edge"], T["stroke-detail"]) });
+        chipS += bevel(T, x, y, 5.6 * mm, 3.3 * mm, 0.7, 0.65);
+        chipS += rect(x + 1.7, y + 1.7, 5.6 * mm - 3.4, 3.3 * mm - 3.4, T.glass, { rx: 0.6 });
+        chipS += rect(cx - 1.85 * mm, mid - 0.85 * mm, 1.55 * mm, 1.7 * mm, T["plastic-grey"], { rx: 0.4 });
+        for (const sign of [-1, 1])
+          chipS += rect(
+            cx + 0.75 * mm,
+            mid + sign * 0.5 * mm - 1.1,
+            3,
+            2.2,
+            sign < 0 ? T["band-red"] : T["band-violet"],
+            { rx: 0.35, "fill-opacity": 0.7 }
+          );
+        chipS += rect(x + 1.7, y + 1.7, 5.6 * mm - 3.4, 3.3 * mm - 3.4, sheen("lens"), { rx: 0.6, "fill-opacity": 0.6 });
+      } else if (ic === "lga") {
         chipS += rect(
           cx - half,
           mid - half,
@@ -6419,7 +6798,7 @@ var PartsKit = (() => {
         chipS += rect(cx - half + 0.5, mid - half + 0.5, 2 * half - 1, 0.9, "#ffffff", {
           rx: 0.4,
           "fill-opacity": T["opacity-light"] * 0.5
-        }) + circle(cx + half * 0.3, mid + half * 0.3, half * 0.22, T.hole);
+        }) + circle(cx + half * 0.3, mid + half * 0.3, half * 0.22, T.cavity);
       } else {
         chipS += rect(
           cx - half,
@@ -6449,7 +6828,7 @@ var PartsKit = (() => {
       }
       s += tag("chip", chipS);
       const codeFit = Math.floor((2 * half - 1.6) / textWidth(1, PIN_LABEL));
-      if (half >= 0.8 * p && codeFit >= 4)
+      if (ic !== "optical" && ic !== "tof" && ic !== "lga" && half >= 0.8 * p && codeFit >= 4)
         s += text(cx, mid + half * 0.55, lotCode(props.label || "IC").slice(0, codeFit), PIN_LABEL, T["chip-print"], {
           "fill-opacity": 0.85
         });
@@ -6809,6 +7188,12 @@ var PartsKit = (() => {
       rect(0, 0, w, h, T["plastic-amber"], Object.assign({ rx: 1.2 * p }, edge(T, T["plastic-amber-edge"])))
     );
     s += bevel(T, 0, 0, w, h, 2.2, 1.2 * p);
+    for (const x of [2.3, w - 7.2])
+      for (let i = 0; i < 11; i++) {
+        const y = (9 + i * 0.68) * p;
+        s += rect(x, y, 4.9, 3.2, T["plastic-amber-edge"], { rx: 1.2 });
+        s += line(x + 0.6, y + 0.5, x + 4.2, y + 0.5, "#ffffff", 0.7, { "stroke-opacity": 0.52 });
+      }
     s += rect(
       0.8 * p,
       0.8 * p,
@@ -6825,6 +7210,10 @@ var PartsKit = (() => {
       "display",
       rect(gx - 0.4 * p, gy - 0.4 * p, gw + 0.8 * p, gh + 0.8 * p, T.bezel, { rx: 0.4 * p }) + rect(gx, gy, gw, gh, T["lcd-green"], { rx: 0.2 * p })
     );
+    s += bevel(T, gx - 0.4 * p, gy - 0.4 * p, gw + 0.8 * p, gh + 0.8 * p, 1.6, 0.4 * p);
+    s += rect(gx, gy, gw, gh, "none", { rx: 1.8, ...edge(T, T["plastic-black-edge"], 1.3) });
+    s += rect(gx + 0.6, gy + 0.6, gw - 1.2, gh - 1.2, sheen("lens"), { "fill-opacity": 0.23, rx: 1.5 });
+    s += rect(gx + 1, gy + 1, gw - 2, 2.1, "#000000", { "fill-opacity": 0.16 });
     const ink = T["lcd-ink"];
     const base = gy + gh - 0.6 * p;
     const right = gx + gw - 0.3 * p;
@@ -6836,7 +7225,13 @@ var PartsKit = (() => {
     const cx = w / 2;
     const cy = 12.6 * p;
     const angle = mode2 === "current" ? 45 : -45;
-    const grip = circle(cx, cy, 2.5 * p, T["plastic-black"], edge(T, T["plastic-grey-edge"])) + rect(cx - 0.45 * p, cy - 2.3 * p, 0.9 * p, 4.6 * p, T["plastic-grey"], { rx: 0.4 * p }) + circle(cx, cy - 1.75 * p, 0.25 * p, T["plastic-white"]);
+    const grip = circle(cx, cy, 2.78 * p, T["plastic-black-edge"], edge(T, T["lead-edge"], 0.75)) + circle(cx, cy, 2.48 * p, T["plastic-black"], edge(T, T["plastic-grey"], 0.9)) + circle(cx, cy, 2.4 * p, sheen("lens"), { "fill-opacity": 0.25 }) + rect(cx - 0.66 * p, cy - 2.49 * p, 1.32 * p, 5.04 * p, T["plastic-grey"], {
+      rx: 3,
+      ...edge(T, T["plastic-black-edge"])
+    }) + bevel(T, cx - 0.66 * p, cy - 2.49 * p, 1.32 * p, 5.04 * p, 1.5, 3) + Array.from(
+      { length: 6 },
+      (_, i) => line(cx - 3, cy - 7 + i * 3.7, cx + 3, cy - 7 + i * 3.7, T["plastic-black"], 1.3)
+    ).join("") + rect(cx - 1.7, cy - 2.43 * p, 3.4, 1.22 * p, T["plastic-white"], { rx: 1 });
     s += tag(
       "dial",
       circle(cx, cy, 3.2 * p, T["plastic-grey"], edge(T, T["plastic-grey-edge"])) + el("g", { "data-hook": "knob", transform: `rotate(${angle} ${r2(cx)} ${r2(cy)})` }, grip)
@@ -6870,7 +7265,7 @@ var PartsKit = (() => {
     ]) {
       s += tag(
         "socket",
-        circle(x, jy, 1.3 * p, ring, edge(T, T["plastic-grey-edge"])) + circle(x, jy, 0.8 * p, T.cavity) + circle(x, jy, 0.45 * p, T.metal, edge(T, T["metal-edge"], T["stroke-fine"])) + circle(x, jy, 0.22 * p, T.cavity),
+        circle(x, jy, 1.55 * p, T.cavity, edge(T, T["plastic-grey"], 0.95)) + circle(x, jy, 1.3 * p, ring, edge(T, T["plastic-grey-edge"])) + circle(x, jy, 0.8 * p, T.cavity) + circle(x, jy, 0.45 * p, T.metal, edge(T, T["metal-edge"], T["stroke-fine"])) + circle(x, jy, 0.22 * p, T.cavity),
         { "data-jack": name, "data-hook": `jack-${name}` }
       );
       s += text(x, jy - 1.9 * p, name, 6, white, { "font-weight": 700 });
@@ -7004,7 +7399,7 @@ var PartsKit = (() => {
     const cr = 6.25 * mm;
     s += tag(
       "cell",
-      circle(ccx, ccy, cr + 0.45 * p, T.pad, edge(T, T["metal-edge"], T["stroke-fine"])) + rect(ccx - cr - 0.9 * p, ccy - 0.35 * p, 0.8 * p, 0.7 * p, T.pad, { rx: 0.3 }) + rect(ccx + cr + 0.2 * p, ccy - 0.35 * p, 0.8 * p, 0.7 * p, T.pad, { rx: 0.3 }) + circle(ccx, ccy, cr, T["plastic-black"], edge(T, T["plastic-black-edge"])) + circle(ccx, ccy, cr, sheen("metal"), { "fill-opacity": 0.35 }) + text(ccx, ccy - 0.6, "CR1220", 4.4, T["plastic-grey"], { "font-weight": 600 }) + text(ccx, ccy + 4.6, "3V", 4, T["plastic-grey"])
+      circle(ccx, ccy, cr + 0.45 * p, T.pad, edge(T, T["metal-edge"], T["stroke-fine"])) + rect(ccx - cr - 0.9 * p, ccy - 0.35 * p, 0.8 * p, 0.7 * p, T.pad, { rx: 0.3 }) + rect(ccx + cr + 0.2 * p, ccy - 0.35 * p, 0.8 * p, 0.7 * p, T.pad, { rx: 0.3 }) + circle(ccx, ccy, cr, T.metal, edge(T, T["plastic-black-edge"])) + circle(ccx, ccy, cr - 2, "none", edge(T, T["metal-edge"], 0.85)) + circle(ccx, ccy, cr, sheen("metal"), { "fill-opacity": 0.35 }) + text(ccx, ccy - 0.6, "CR1220", 4.4, T["plastic-grey"], { "font-weight": 600 }) + text(ccx, ccy + 4.6, "3V  +", 4, T["plastic-grey"])
     );
     s += text(ccx + cr + 1.5 * p, ccy + 1.5 * p, "+", 5, f.silk, { "font-weight": 700 });
     const qx = 8.4 * p;
@@ -7733,7 +8128,7 @@ var PartsKit = (() => {
         rect(dx, dy, 0.8 * p, 0.5 * p, T.chip, Object.assign({ rx: 0.4 }, edge(T, T["chip-edge"], T["stroke-detail"]))) + rect(dx + 0.6 * p, dy, 0.12 * p, 0.5 * p, T["cap-stripe"], { "fill-opacity": 0.9 })
       );
     }
-    const terminal = (tx, names, side) => {
+    const terminal2 = (tx, names, side) => {
       let t = tag(
         "terminal",
         rect(tx - p, 7 * p, 2 * p, 4 * p, T["plastic-blue"], Object.assign({ rx: 1 }, edge(T, T["plastic-blue-edge"]))) + bevel(T, tx - p, 7 * p, 2 * p, 4 * p, 1.6, 1)
@@ -7746,7 +8141,7 @@ var PartsKit = (() => {
       });
       return t;
     };
-    s += terminal(p, ["OUT1", "OUT2"], "right") + terminal(16 * p, ["OUT3", "OUT4"], "left");
+    s += terminal2(p, ["OUT1", "OUT2"], "right") + terminal2(16 * p, ["OUT3", "OUT4"], "left");
     s += sot2232(T, 4.4 * p, 9.7 * p, ["78M05", ""]);
     s += silkFrame(T, f, 7.6 * p, 9.9 * p, 0.7 * p, 0.7 * p) + indicator({
       x: 7.6 * p,
@@ -8168,6 +8563,11 @@ var PartsKit = (() => {
         "element",
         rect(cx - micR, mtop, 2 * micR, micLen, T.metal, Object.assign({ rx: 0.8 }, edge(T, T["metal-edge"]))) + rect(cx - micR + 0.4, mtop + 0.2, 2 * micR - 0.8, 0.9 * mm, T.cavity, { rx: 0.5 }) + rect(cx - micR, mtop + 1.1 * mm, 2 * micR, 0.5 * mm, T["metal-edge"], { "fill-opacity": 0.6 })
       );
+      s += rect(cx - micR * 0.76, mtop + 1.6 * mm, micR * 0.34, micLen - 1.7 * mm, "#ffffff", { "fill-opacity": 0.42 });
+      s += rect(cx + micR * 0.62, mtop + 1.6 * mm, micR * 0.33, micLen - 1.7 * mm, T["metal-edge"], {
+        "fill-opacity": 0.68
+      });
+      s += line(cx - micR + 0.4, mbot - 1.15, cx + micR - 0.4, mbot - 1.15, T["metal-edge"], 0.8);
       s += rect(cx - micR, mtop, 2 * micR, micLen, sheen("metal"), { rx: 0.8, "fill-opacity": 0.7 });
     } else if (element === "ir-pair") {
       const lr = 2.5 * mm;
@@ -8322,7 +8722,7 @@ var PartsKit = (() => {
           `M${r2(tcx + dr * 1.45 * 0.5 - 1.6)} ${r2(tcy + dr * 1.45 * 0.866 - 1.4)}l1.8 1.3 -2.1 0.9z`,
           T["lens-white"],
           { "fill-opacity": 0.9 }
-        ) + circle(tcx, tcy, dr, T["cap-stripe"], edge(T, T["metal-edge"], T["stroke-fine"])) + line(tcx - dr * 0.7, tcy, tcx + dr * 0.7, tcy, T["metal-edge"], 0.7) + line(tcx, tcy - dr * 0.7, tcx, tcy + dr * 0.7, T["metal-edge"], 0.7) + text(tcx, ty + ts - 1.4, L.code, 4, T["lens-white"], { "fill-opacity": 0.9 })
+        ) + circle(tcx, tcy, dr + 0.8, T["plastic-blue-edge"]) + circle(tcx, tcy, dr, T["plastic-white"], edge(T, T["metal-edge"], T["stroke-fine"])) + circle(tcx, tcy, dr - 0.7, sheen("metal")) + line(tcx - dr * 0.7, tcy, tcx + dr * 0.7, tcy, T["lead-edge"], 1.4) + line(tcx, tcy - dr * 0.7, tcx, tcy + dr * 0.7, T["lead-edge"], 1.4) + text(tcx, ty + ts - 1.4, L.code, 4, T["lens-white"], { "fill-opacity": 0.9 })
       );
     const cw = 3.9 * mm;
     const chl = 4.9 * mm;
@@ -8438,10 +8838,12 @@ var PartsKit = (() => {
       const x1 = pins[i];
       const y1 = hy + 1.27 * mm;
       const x2 = bx + part.link[i].x;
-      const y2 = part.link[i].y;
+      const y2 = part.link[i].y + 3;
+      s += rect(x2 - 3.8, y2 - 3.4, 7.6, 10, T["plastic-black"], { rx: 0.6, ...edge(T, T["plastic-grey"], 0.6) });
+      s += rect(x2 - 2.4, y2 + 3.5, 4.8, 1.25, T["metal-edge"], { rx: 0.3 });
       const sag = Math.max(y1, y2) + 9 * mm - i * 1.5 * mm;
       const d = `M${r2(x1)} ${r2(y1)}C${r2(x1)} ${r2(sag)} ${r2(x2)} ${r2(sag)} ${r2(x2)} ${r2(y2)}`;
-      s += path(d, "none", { stroke: T["plastic-black-edge"], "stroke-width": 2.8, "stroke-linecap": "round" }) + path(d, "none", { stroke: color, "stroke-width": 1.8, "stroke-linecap": "round" });
+      s += path(d, "none", { stroke: T["metal-edge"], "stroke-width": 3.2, "stroke-linecap": "round" }) + path(d, "none", { stroke: color, "stroke-width": 1.8, "stroke-linecap": "round" });
     });
     return art(
       w,
@@ -9128,10 +9530,22 @@ var PartsKit = (() => {
       "stroke-opacity": 0.7
     });
     let cuts = "";
-    for (let k = 0; k < 6; k++) {
-      const a = k * Math.PI / 3 + Math.PI / 6;
-      cuts += `M${r2(cx + Math.cos(a) * r * 0.52)} ${r2(cy + Math.sin(a) * r * 0.52)}L${r2(cx + Math.cos(a) * r * 0.98)} ${r2(cy + Math.sin(a) * r * 0.98)}`;
+    for (const [n, start, end, phase] of [
+      [8, 0.52, 0.8, 0.25],
+      [16, 0.8, 0.99, 0]
+    ]) {
+      for (let i = 0; i < n; i++) {
+        const a = (i + phase) * Math.PI * 2 / n;
+        const dx = r * Math.cos(a), dy = r * Math.sin(a);
+        cuts += `M${r2(cx + dx * start)} ${r2(cy + dy * start)}L${r2(cx + dx * end)} ${r2(cy + dy * end)}`;
+      }
     }
+    for (const radius of [0.15, 0.28, 0.4, 0.55, 0.82, 0.96])
+      s += circle(cx, cy, r * radius, "none", {
+        stroke: T["plastic-white-edge"],
+        "stroke-width": 0.7,
+        "stroke-opacity": 0.7
+      });
     s += path(cuts, "none", { stroke: T["plastic-white-edge"], "stroke-width": T["stroke-fine"] }) + circle(cx, cy, 1.2, T["plastic-white-edge"]);
     s += circle(cx, cy, r, sheen("dome"), { "fill-opacity": 0.55 });
     s += hdr.svg;
@@ -9191,6 +9605,9 @@ var PartsKit = (() => {
     }
     s += path(mesh, "none", { stroke: T["metal-edge"], "stroke-width": 0.5, "stroke-opacity": 0.75 });
     s += circle(cx, cy, rm, sheen("metal"), { "fill-opacity": 0.55 });
+    s += circle(cx, cy, rm - 0.65, "none", edge(T, T["metal-edge"], 1.3));
+    s += circle(cx, cy, rm - 1.7, "none", edge(T, T.metal, 1.2));
+    s += circle(cx, cy, rm - 2.6, "none", edge(T, T["lead-edge"], 0.55));
     s += text(cx, 9.9 * p, props.label || "MQ-2", 4.6, f.silk, { "font-weight": 600 });
     if (props.indicators) {
       const isz = 0.6 * p;
@@ -9661,8 +10078,8 @@ var PartsKit = (() => {
     const w = 11 * p;
     const h = 5.6 * p;
     let s = board({ width: w, height: h, finish: fin, holes: false });
-    const terminal = screwTerminal(T, f, 1.5 * p, 1.8 * p, ["VCC", "GND"]);
-    s += terminal.svg;
+    const terminal2 = screwTerminal(T, f, 1.5 * p, 1.8 * p, ["VCC", "GND"]);
+    s += terminal2.svg;
     s += framed(T, f, "resistor", 4.6 * p, 1.2 * p, true) + framed(T, f, "resistor", 4.6 * p, 3.8 * p, true);
     s += text(5.05 * p, 2.6 * p, "303", PIN_LABEL, f.silk) + text(5.05 * p, 3.4 * p, "752", PIN_LABEL, f.silk);
     s += mountHole(T, f, 7.4 * p, h / 2, 1.5 * mm);
@@ -9683,7 +10100,7 @@ var PartsKit = (() => {
       -1
     );
     s += hdr.svg;
-    return art(w, h, "Voltage sensor module", s, [...terminal.pins, ...hdr.pins]);
+    return art(w, h, "Voltage sensor module", s, [...terminal2.pins, ...hdr.pins]);
   }
   function acs712Module(props) {
     props = props || {};
@@ -9695,8 +10112,8 @@ var PartsKit = (() => {
     const w = 12 * p;
     const h = 5.6 * p;
     let s = board({ width: w, height: h, finish: fin, holes: false });
-    const terminal = screwTerminal(T, f, 1.5 * p, 1.8 * p, ["IP+", "IP-"]);
-    s += terminal.svg;
+    const terminal2 = screwTerminal(T, f, 1.5 * p, 1.8 * p, ["IP+", "IP-"]);
+    s += terminal2.svg;
     const chw = 4.9 * mm;
     const chh = 3.9 * mm;
     const chx = 4.4 * p;
@@ -9737,7 +10154,7 @@ var PartsKit = (() => {
       -1
     );
     s += hdr.svg;
-    return art(w, h, "ACS712 current sensor module", s, [...terminal.pins, ...hdr.pins]);
+    return art(w, h, "ACS712 current sensor module", s, [...terminal2.pins, ...hdr.pins]);
   }
   function ds18b20Sensor() {
     return to92Template({ label: "DS18B20", pins: ["GND", "DQ", "VDD"] });
@@ -9769,7 +10186,7 @@ var PartsKit = (() => {
       label: "VL53L0X",
       pins: ["VCC", "GND", "SCL", "SDA", "GPIO1", "XSHUT"],
       part: "chip",
-      ic: "qfn",
+      ic: "tof",
       width: 25,
       height: 15,
       finish: finishOf(props, "purple")
@@ -9780,7 +10197,7 @@ var PartsKit = (() => {
       label: "MAX30102",
       pins: ["VCC", "GND", "SCL", "SDA", "INT"],
       part: "chip",
-      ic: "lga",
+      ic: "optical",
       width: 20,
       height: 15,
       finish: finishOf(props, "purple")
@@ -9793,6 +10210,155 @@ var PartsKit = (() => {
       init_pieces();
       init_modules();
       ACS712_PRINT = { "5A": "ELC-05B", "20A": "ELC-20A", "30A": "ELC-30A" };
+    }
+  });
+
+  // src/axial.js
+  function leg(T, x1, y1, x2, y2) {
+    const end = { "stroke-linecap": "butt" };
+    return tag(
+      "leg",
+      line(x1, y1, x2, y2, T["lead-edge"], T["lead-width"], end) + line(x1, y1, x2, y2, T.lead, T["lead-width"] - 1, end)
+    );
+  }
+  function axial(T, label, pitches, body, names = ["1", "2"], gap = 0) {
+    const w = pitches * T.pitch, y = T.pitch;
+    return art(
+      w,
+      2 * y,
+      label,
+      leg(T, 0, y, w / 2 - gap, y) + leg(T, w, y, w / 2 + gap, y) + tag("body", body(w / 2, y)),
+      names.map((name, i) => ({
+        name,
+        x: i * w,
+        y,
+        ...name === "A" ? { role: "anode", aliases: ["Anode"] } : name === "K" ? { role: "cathode", aliases: ["Cathode"] } : {}
+      }))
+    );
+  }
+  function junction(zener) {
+    const T = tokens();
+    return axial(
+      T,
+      zener ? "Zener diode" : "Silicon diode",
+      5,
+      (x, y) => {
+        const w = zener ? 14.4 : 20, h = zener ? 7 : 10, left = x - w / 2, top = y - h / 2;
+        let s = rect(left, top, w, h, zener ? T["plastic-amber"] : T["plastic-black"], {
+          rx: 1.6,
+          ...edge(T, T["chip-edge"], 0.6)
+        });
+        if (zener) {
+          s += rect(left + 1, y - 1.6, 5, 3.2, T["band-brown"]) + rect(x, y - 1.6, 6, 3.2, T.brass);
+          s += rect(x - 1, y - 2.4, 1.5, 4.8, T["band-red"]);
+          s += rect(left + 0.4, top + 0.35, w - 0.8, h - 0.7, T.glass, { rx: 1.3, "fill-opacity": 0.2 });
+          s += line(left + 1, y + 2.1, x + 2, y + 2.1, "#fff", 0.6, { "stroke-opacity": 0.5 });
+        }
+        s += rect(x + w / 2 - 5, top, 3, h, zener ? T["band-black"] : T["band-silver"]);
+        s += rect(left + 0.7, top + 1, w - 1.4, 1.2, "#ffffff", { rx: 0.6, "fill-opacity": 0.35 });
+        return s + bevel(T, left, top, w, h, 1.6, 1.6);
+      },
+      ["A", "K"]
+    );
+  }
+  function inductor() {
+    const T = tokens();
+    return axial(T, "Wire-wound inductor", 6, (x, y) => {
+      const left = x - 15, top = y - 6;
+      let s = rect(left, top, 30, 12, T["plastic-grey"], { rx: 1.6, ...edge(T, T["chip-edge"]) });
+      for (let i = 0; i < 10; i++) {
+        const start = left + 3 + i * 2.5;
+        s += line(start, top, start + 1.5, top + 12, T["band-brown"], 2.6);
+        s += line(start, top, start + 1.5, top + 12, T["band-orange"], 1.5);
+        s += line(start + 0.25, top + 2, start + 0.5, top + 4, T["band-yellow"], 1);
+      }
+      for (const end of [left - 1, left + 28])
+        s += rect(end, top - 1.6, 3, 15.2, T["chip-edge"], { rx: 0.7 }) + rect(end, top + 0.6, 3, 1.5, T["plastic-grey"]);
+      return s;
+    });
+  }
+  function cartridgeFuse({ blown = false } = {}) {
+    const T = tokens();
+    return axial(
+      T,
+      blown ? "Cartridge fuse, open" : "Cartridge fuse",
+      10,
+      (x, y) => {
+        const left = x - 37.8, top = y - 8;
+        let s = rect(left, top, 75.6, 16, T.metal, { rx: 1, "fill-opacity": 0.26, ...edge(T, T["metal-edge"], 0.8) });
+        s += rect(left + 12, top + 1, 51.6, 14, T["plastic-white"], { "fill-opacity": 0.76 });
+        s += el(
+          "g",
+          { "data-hook": "fuse-wire", opacity: blown ? 0 : 1 },
+          line(x - 26, y, x + 26, y, T["chip-edge"], 1.25)
+        );
+        s += el(
+          "g",
+          { "data-hook": "fuse-blown", opacity: blown ? 1 : 0 },
+          path(`M${x - 26} ${y}h18l3 3m10-6l3 3h18`, "none", { stroke: T["band-brown"], "stroke-width": 1.5 }) + el("ellipse", {
+            cx: x,
+            cy: y - 0.65,
+            rx: 13,
+            ry: 6.8,
+            fill: sheen("glow", T["band-brown"]),
+            "fill-opacity": 0.62
+          }) + circle(x - 5, y + 3, 1.3, T["chip-edge"]) + circle(x + 5, y - 3, 1.3, T["chip-edge"]) + circle(x - 0.6, y + 2.8, 0.6, T["metal-edge"]) + circle(x + 1.4, y + 1.4, 0.45, T["chip-edge"])
+        );
+        s += rect(left + 12, top + 1.2, 51.6, 2, "#ffffff", { "fill-opacity": 0.65 });
+        for (const end of [left, left + 63.6]) {
+          s += rect(end, top - 0.8, 12, 17.6, T.metal, { rx: 1, ...edge(T, T["metal-edge"], 0.7) }) + bevel(T, end, top - 0.8, 12, 17.6, 2, 1);
+          s += rect(end + 0.6, top + 2, 10.8, 2, "#ffffff", { "fill-opacity": 0.62 });
+        }
+        return s;
+      },
+      ["1", "2"],
+      28
+    );
+  }
+  function discSensor(light) {
+    const T = tokens(), p = T.pitch, x = p * 1.5, y = p * 1.35, h = 4 * p;
+    const pins = [
+      { name: "1", x: p, y: h },
+      { name: "2", x: 2 * p, y: h }
+    ];
+    let s = pins.map((pin2) => leg(T, pin2.x, h, pin2.x, y)).join("");
+    let body = circle(
+      x,
+      y,
+      10,
+      light ? T["resistor-body"] : T["plastic-blue"],
+      edge(T, light ? T["resistor-body-edge"] : T["plastic-blue-edge"], 0.75)
+    );
+    if (light) {
+      body += path(`M${x - 5} ${y + 6}v-10h2v9h2v-11h2v11h2v-9h2v10`, "none", {
+        stroke: T["band-brown"],
+        "stroke-width": 1.1,
+        "stroke-linejoin": "round"
+      });
+      for (const pin2 of pins) body += circle(pin2.x, y + 6, 1.45, T.brass, edge(T, T["brass-edge"], 0.5));
+    } else {
+      body += text(x, y + 1.7, "NTC", 5, T.silk, { "font-weight": 600 });
+    }
+    body += el("ellipse", {
+      cx: x - 3,
+      cy: y - 6,
+      rx: 3.8,
+      ry: 1.3,
+      fill: "#ffffff",
+      "fill-opacity": 0.36,
+      transform: `rotate(-20 ${x - 3} ${y - 6})`
+    });
+    s += tag("body", body);
+    return art(3 * p, h, light ? "Photoresistor" : "Thermistor", s, pins);
+  }
+  var diode, zenerDiode, photoresistor, thermistor;
+  var init_axial = __esm({
+    "src/axial.js"() {
+      init_core();
+      diode = () => junction(false);
+      zenerDiode = () => junction(true);
+      photoresistor = () => discSensor(true);
+      thermistor = () => discSensor(false);
     }
   });
 
@@ -9821,12 +10387,14 @@ var PartsKit = (() => {
     ntcSensor: () => ntcSensor,
     obstacleSensor: () => obstacleSensor,
     photoInterrupter: () => photoInterrupter,
+    photoresistor: () => photoresistor,
     pirModule: () => pirModule,
     pulseSensor: () => pulseSensor,
     rainSensor: () => rainSensor,
     reedSwitch: () => reedSwitch,
     soilMoistureSensor: () => soilMoistureSensor,
     soundSensor: () => soundSensor,
+    thermistor: () => thermistor,
     tiltSwitch: () => tiltSwitch,
     tmp36Sensor: () => tmp36Sensor,
     touchSensor: () => touchSensor,
@@ -9839,6 +10407,7 @@ var PartsKit = (() => {
   var init_sensors2 = __esm({
     "src/families/sensors.js"() {
       init_sensors();
+      init_axial();
     }
   });
 
@@ -9892,30 +10461,30 @@ var PartsKit = (() => {
       T.metal,
       Object.assign({ rx: 1.4 }, edge(T, T["metal-edge"], T["stroke-detail"]))
     );
-    if (!small)
-      [
-        [c.x - half + 2.2, c.y],
-        [c.x + half - 2.2, c.y]
-      ].forEach((t, j) => {
-        const i = j + 2;
-        s += rect(
-          t[0] - (i < 2 ? 2.8 : 1.2),
-          t[1] - (i < 2 ? 1.2 : 2.8),
-          i < 2 ? 5.6 : 2.4,
-          i < 2 ? 2.4 : 5.6,
-          T["metal-edge"],
-          { rx: 0.5 }
-        );
-      });
+    const plate = half - inset;
+    s += rect(c.x - plate, c.y - plate, 2 * plate, 2 * plate, sheen("metal"), { rx: 1.4 });
+    s += bevel(T, c.x - plate, c.y - plate, 2 * plate, 2 * plate, small ? 0.8 : 1.4, 1.4);
+    for (const side of [-1, 1]) {
+      const corner = side * plate * 0.78;
+      for (const y of [corner, -corner]) {
+        const x = c.x + corner;
+        s += circle(x, c.y + y, plate * 0.115, T["plastic-black-edge"], edge(T, T["metal-edge"], 0.6));
+        s += circle(x - 0.25, c.y + y - 0.25, plate * 0.075, T["plastic-grey"]);
+      }
+      if (!small) s += rect(c.x + side * plate - 1.2, c.y - 2.8, 2.4, 5.6, T["metal-edge"], { rx: 0.5 });
+    }
     const r = (small ? 1.75 : 3.5) * mm;
     const ring = small ? 1.2 : 2.4;
     s += circle(c.x, c.y, r + ring, T["plastic-black-edge"]);
     s += circle(c.x, c.y, r + ring * 0.6, T.metal, edge(T, T["metal-edge"], T["stroke-fine"]));
-    s += circle(c.x + 0.6, c.y + 0.9, r, "#000000", { "fill-opacity": pressed ? 0.45 : 0.3 });
+    const face = pressed ? r * 0.83 : r;
+    const faceY = c.y + (pressed ? 0.6 : -0.6);
+    s += circle(c.x, c.y, r + 0.3, T.cavity);
+    if (!pressed) s += circle(c.x, c.y + 1, r, T["plastic-black-edge"]);
     s += circle(
       c.x,
-      c.y,
-      pressed ? r * 0.92 : r,
+      faceY,
+      face,
       cap2,
       Object.assign(
         {
@@ -9929,12 +10498,16 @@ var PartsKit = (() => {
         edge(T, T["plastic-black-edge"], T["stroke-detail"])
       )
     );
-    s += circle(c.x, c.y, (pressed ? r * 0.92 : r) - 2.2, "#000000", { "fill-opacity": pressed ? 0.18 : 0.08 });
-    s += path(
-      `M${r2(c.x - r * 0.62)} ${r2(c.y - r * 0.3)}A${r2(r * 0.7)} ${r2(r * 0.7)} 0 0 1 ${r2(c.x - r * 0.2)} ${r2(c.y - r * 0.66)}`,
-      "none",
-      { stroke: "#ffffff", "stroke-width": 1.4, "stroke-linecap": "round", "stroke-opacity": pressed ? 0.14 : 0.3 }
-    );
+    s += circle(c.x, faceY, face - 0.55, pressed ? "#000000" : sheen("lens"), {
+      "fill-opacity": pressed ? 0.28 : 0.65,
+      "pointer-events": "none"
+    });
+    s += circle(c.x, faceY, face * 0.8, "none", {
+      stroke: pressed ? T["plastic-black-edge"] : "#ffffff",
+      "stroke-width": 0.65,
+      "stroke-opacity": pressed ? 0.7 : 0.18,
+      "pointer-events": "none"
+    });
     return art(
       w,
       h,
@@ -10183,6 +10756,7 @@ var PartsKit = (() => {
       s += text(pd.x + 1.2 * mm, pd.y + 1.4, prints[i], PIN_LABEL, f.silk, { "text-anchor": "start" });
     });
     pins = hdr.pins;
+    const radius = (props.pressed ? 8.15 : 9) * mm;
     const cx = ext + 19.5 * mm;
     const cy = h / 2;
     const travel = 0.7 * p;
@@ -10192,7 +10766,7 @@ var PartsKit = (() => {
     s += el(
       "g",
       { "data-hook": "boot", "data-part": "boot", transform: `translate(${r2(dx / 3)} ${r2(dy / 3)})` },
-      circle(cx, cy, 12 * mm, T["plastic-black"], edge(T, T["plastic-black-edge"])) + circle(cx, cy, 12 * mm, sheen("dome"), { "fill-opacity": 0.3 })
+      circle(cx, cy, 12 * mm, T["plastic-black"], edge(T, T["plastic-black-edge"])) + circle(cx, cy, 12 * mm, sheen("dome"), { "fill-opacity": 0.65 })
     );
     s += el(
       "g",
@@ -10207,20 +10781,20 @@ var PartsKit = (() => {
         "data-cy": r2(cy),
         transform: `translate(${r2(dx)} ${r2(dy)})`
       },
-      circle(cx, cy, 9.4 * mm, "#000000", { "fill-opacity": 0.3 }) + circle(
+      circle(cx, cy, 9.4 * mm, T.cavity) + circle(
         cx,
         cy,
-        9 * mm,
+        radius,
         T["plastic-black"],
         Object.assign(
           { "data-hook": "cap", "data-pressed": props.pressed ? "true" : void 0 },
           edge(T, T["plastic-black-edge"])
         )
-      ) + circle(cx, cy, 9 * mm, sheen("dome"), { "fill-opacity": 0.22 }) + circle(cx, cy, 7.2 * mm, "#000000", {
-        "fill-opacity": props.pressed ? 0.3 : 0.18,
-        stroke: "#ffffff",
-        "stroke-opacity": 0.1,
-        "stroke-width": T["stroke-fine"]
+      ) + circle(cx, cy, radius, sheen("lens"), { "fill-opacity": props.pressed ? 0.36 : 0.82 }) + circle(cx, cy, radius * 0.8, T["plastic-black"], edge(T, T["plastic-black-edge"], 0.85)) + // A dish catches the light on its lower right, opposite the raised lip.
+      circle(cx, cy, radius * 0.79, sheen("dome"), {
+        transform: `rotate(180 ${r2(cx)} ${r2(cy)})`,
+        "fill-opacity": props.pressed ? 0.26 : 0.54,
+        "pointer-events": "none"
       })
     );
     return art(
@@ -10290,9 +10864,16 @@ var PartsKit = (() => {
         s += el(
           "g",
           { "data-hook": `key-${r + 1}-${c + 1}`, "data-part": "key", "data-pressed": down ? "true" : void 0 },
-          rect(kx, ky, key, key, T[ink], Object.assign({ rx: 0.5 * p }, edge(T, T[`${ink}-edge`], T["stroke-detail"]))) + (down ? rect(kx, ky, key, key, "#000000", { rx: 0.5 * p, "fill-opacity": 0.38 }) : bevel(T, kx, ky, key, key, 1.6, 0.5 * p)) + text(kx + key / 2, ky + key / 2 + 4, legend, 11, T["plastic-white"], {
+          rect(kx - 1.5, ky - 1.5, key + 3, key + 5, T.cavity, { rx: 0.6 * p }) + rect(
+            kx,
+            ky + (down ? 2 : 0),
+            key,
+            key,
+            T[ink],
+            Object.assign({ rx: 0.5 * p }, edge(T, T[`${ink}-edge`], T["stroke-detail"]))
+          ) + (down ? rect(kx, ky + 2, key, key, "#000000", { rx: 0.5 * p, "fill-opacity": 0.38 }) : bevel(T, kx, ky, key, key, 2.8, 0.5 * p)) + text(kx + key / 2, ky + key / 2 + (down ? 8 : 6), legend, legend.length > 1 ? 11 : 17, T["plastic-white"], {
             "font-weight": 700,
-            "fill-opacity": down ? 0.7 : 1
+            "fill-opacity": 1
           })
         );
       }
@@ -10322,6 +10903,17 @@ var PartsKit = (() => {
     });
     s += hdr.svg;
     return art(w, h, `${rows} x ${cols} membrane keypad`, s, hdr.pins);
+  }
+  function remoteIcon(key, x, y, ink) {
+    const transform = `translate(${r2(x)} ${r2(y)})`;
+    if (key === "power")
+      return path("M-4 -5A7 7 0 1 0 4 -5M0 -8V0", "none", {
+        transform,
+        stroke: ink,
+        "stroke-width": 2.5,
+        "stroke-linecap": "round"
+      });
+    return Object.hasOwn(REMOTE_ICONS, key) ? path(REMOTE_ICONS[key], ink, { transform }) : "";
   }
   function irRemote(props) {
     props = props || {};
@@ -10398,21 +10990,14 @@ var PartsKit = (() => {
         const ky = 5.4 * p + r * 3.9 * p;
         const down = pressed === k[0];
         const kr = 1.6 * p;
-        const word = k[1].length > 2;
-        const size = word ? 5.2 : 8;
+        const size = Math.max(4, Math.min(13, 35 / Math.max(1, k[1].length)));
+        const colour = k[0] === "power" ? T["plastic-red"] : T["plastic-grey"];
+        const faceY = ky + (down ? 1.5 : -1);
+        const symbol = !props.keys && remoteIcon(k[0], kx, faceY, T["chip-print"]);
         s += el(
           "g",
           { "data-hook": `key-${k[0]}`, "data-part": "key", "data-pressed": down ? "true" : void 0 },
-          circle(
-            kx,
-            ky,
-            kr,
-            down ? "#1a1f24" : T["plastic-grey"],
-            edge(T, down ? "#0b0e11" : T["plastic-grey-edge"], T["stroke-detail"])
-          ) + (down ? "" : circle(kx, ky, kr, sheen("lens"), { "fill-opacity": 0.45 })) + text(kx, ky + size * 0.36, k[1], size, T["plastic-white"], {
-            "font-weight": 700,
-            "fill-opacity": down ? 0.7 : 1
-          })
+          circle(kx, ky + 1, kr + 1.5, T.cavity) + circle(kx, faceY, down ? kr - 1.5 : kr, colour, edge(T, T["plastic-grey-edge"], T["stroke-detail"])) + circle(kx, faceY, kr - 1.5, down ? "#000000" : sheen("lens"), { "fill-opacity": 0.45 }) + (symbol || text(kx, faceY + size * 0.36, k[1], size, T["chip-print"], { "font-weight": 700 }))
         );
       });
     });
@@ -10455,7 +11040,7 @@ var PartsKit = (() => {
       const hy = cy + Math.sin(a) * ring;
       const dx = cx + Math.cos(a) * (ring - 2.6 * p);
       const dy = cy + Math.sin(a) * (ring - 2.6 * p);
-      digits += text(dx, dy + 2.2, String((i + 1) % 10), 6.4, T["plastic-white"], { "font-weight": 700 });
+      digits += text(dx, dy + 4.3, String((i + 1) % 10), 12, T["plastic-white"], { "font-weight": 700 });
       holes += `M${r2(hx - holeR)} ${r2(hy)}a${r2(holeR)} ${r2(holeR)} 0 1 0 ${r2(2 * holeR)} 0a${r2(holeR)} ${r2(holeR)} 0 1 0 ${r2(-2 * holeR)} 0z`;
     }
     const disc = `M${r2(cx - R)} ${r2(cy)}a${r2(R)} ${r2(R)} 0 1 0 ${r2(2 * R)} 0a${r2(R)} ${r2(R)} 0 1 0 ${r2(-2 * R)} 0z`;
@@ -10477,7 +11062,7 @@ var PartsKit = (() => {
         "fill-rule": "evenodd",
         stroke: T["plastic-black-edge"],
         "stroke-width": T["stroke-outline"]
-      }) + digits + circle(cx, cy, 2.4 * p, T.metal, edge(T, T["metal-edge"])) + circle(cx, cy, 1 * p, T["plastic-black"], edge(T, T["metal-edge"], T["stroke-fine"]))
+      }) + path(holes, "none", { stroke: T["plastic-grey"], "stroke-width": 1.8 }) + circle(cx, cy, R - 2, "none", { stroke: T["plastic-grey"], "stroke-width": 1.2 }) + digits + circle(cx, cy, 2.4 * p, T.metal, edge(T, T["metal-edge"])) + circle(cx, cy, 1 * p, T["plastic-black"], edge(T, T["metal-edge"], T["stroke-fine"]))
     );
     s += path(`M${r2(cx + R * 0.72)} ${r2(cy + R * 0.95)}L${r2(cx + R * 1.05)} ${r2(cy + R * 0.62)}`, "none", {
       stroke: T.metal,
@@ -10532,8 +11117,20 @@ var PartsKit = (() => {
       }).join("") + rect(cx - half, cy - half, 2 * half, 2 * half, T.metal, Object.assign({ rx: 1 }, edge(T, T["metal-edge"])))
     );
     s += bevel(T, cx - half, cy - half, 2 * half, 2 * half, 1.8);
-    const rb = 3.5 * mm;
-    s += circle(cx, cy, rb, T.metal, edge(T, T["metal-edge"])) + circle(cx, cy, rb - 0.6, "none", { stroke: T["metal-edge"], "stroke-width": 0.5, "stroke-opacity": 0.8 }) + circle(cx, cy, rb - 1.4, "none", { stroke: T["metal-edge"], "stroke-width": 0.5, "stroke-opacity": 0.6 });
+    const nut = Array.from({ length: 6 }, (_, i) => {
+      const a = i * Math.PI / 3;
+      return `${r2(cx + 5.4 * mm * Math.cos(a))} ${r2(cy + 5.4 * mm * Math.sin(a))}`;
+    });
+    s += path(`M${nut.join("L")}Z`, T.metal, edge(T, T["lead-edge"], 0.85));
+    for (let i = 0; i < 6; i++)
+      s += path(`M${nut[i]}L${nut[(i + 1) % 6]}L${r2(cx)} ${r2(cy)}Z`, i >= 3 ? "#ffffff" : "#000000", {
+        "fill-opacity": [0.16, 0.26, 0.08, 0.38, 0.56, 0.15][i]
+      });
+    const rb = 3.65 * mm;
+    s += circle(cx, cy, rb + 1, T["metal-edge"], edge(T, T["lead-edge"], 0.75));
+    s += circle(cx, cy, rb, T.metal, edge(T, T["metal-edge"], 0.6));
+    s += circle(cx, cy, rb - 1, T["metal-edge"]);
+    s += circle(cx, cy, rb - 1.8, T["plastic-black-edge"]);
     const rs = 3 * mm;
     const flat = 1.5 * mm;
     const chord = Math.sqrt(rs * rs - flat * flat);
@@ -10552,12 +11149,12 @@ var PartsKit = (() => {
       },
       circle(cx, cy, half, T.metal, { "fill-opacity": 0 }) + path(
         d,
-        props.pressed ? T["metal-edge"] : T.metal,
+        props.pressed ? T.lead : T.metal,
         Object.assign(
           { "data-hook": "cap", "data-pressed": props.pressed ? "true" : void 0 },
           edge(T, T["metal-edge"], T["stroke-detail"])
         )
-      ) + path(d, sheen("metal"), { "fill-opacity": props.pressed ? 0.3 : 0.75 }) + line(cx - chord + 0.6, cy - flat, cx + chord - 0.6, cy - flat, T["metal-edge"], 0.9)
+      ) + path(d, sheen("metal"), { "fill-opacity": props.pressed ? 0.3 : 0.75 }) + line(cx - chord + 0.6, cy - flat, cx + chord - 0.6, cy - flat, T["lead-edge"], 1.1) + line(cx, cy - flat + 1, cx, cy + 0.5, T["plastic-black-edge"], 2.4, { "stroke-linecap": "round" })
     );
     s += hdr.svg;
     return art(w, h, `Rotary encoder at detent ${detent}${props.pressed ? ", pressed" : ""}`, s, hdr.pins);
@@ -10651,8 +11248,146 @@ var PartsKit = (() => {
     s += hdr.svg;
     return art(w, h, `Slide potentiometer at ${Math.round(pos * 100)}%`, s, hdr.pins);
   }
+  var REMOTE_ICONS;
   var init_inputs = __esm({
     "src/inputs.js"() {
+      init_core();
+      init_pieces();
+      REMOTE_ICONS = {
+        play: "M-7 -6L1 0L-7 6ZM3 -6h2v12H3ZM7 -6h2v12H7Z",
+        prev: "M7 -6L0 0L7 6ZM0 -6L-6 0L0 6ZM-9 -6h2v12h-2Z",
+        next: "M-7 -6L0 0L-7 6ZM0 -6L6 0L0 6ZM9 -6h-2v12h2Z",
+        up: "M-7 3L0 -5L7 3H4L0 -1L-4 3Z",
+        down: "M-7 -3L0 5L7 -3H4L0 1L-4 -3Z"
+      };
+    }
+  });
+
+  // src/hardware.js
+  function screwTerminal2({ ways = 2 } = {}) {
+    const T = tokens(), p = T.pitch, n = Math.min(8, Math.max(2, Math.round(ways) || 2)), w = n * 2 * p, h = 5 * p;
+    let s = "", body = "";
+    const pins = [];
+    for (let i = 0; i < n; i++) {
+      const x = (2 * i + 1) * p;
+      pins.push({ name: String(i + 1), number: i + 1, x, y: h, role: "terminal" });
+      s += wire(x, 3 * p, x, h);
+      const l = x - p + 0.4;
+      body += rect(l, 1, 2 * p - 0.8, 3.7 * p, T["pcb-green"], { rx: 1, ...edge(T, T["chip-edge"], 0.65) });
+      body += bevel(T, l, 1, 2 * p - 0.8, 3.7 * p, 1.4, 1);
+      body += circle(x, 11, 7.2, T["chip-edge"]) + circle(x, 11, 5.9, T.metal) + circle(x, 11, 5.9, sheen("metal"));
+      body += line(x - 3.5, 14.4, x + 3.5, 7.4, T["metal-edge"], 2) + line(x - 3.5, 15.4, x + 4.3, 7.7, "#fff", 0.55);
+      body += rect(x - 6, 21, 12, 11, T["chip-edge"], { rx: 1.4 }) + rect(x - 4.8, 22, 9.6, 2, T.brass, { rx: 0.4 });
+      body += line(x - 4.5, 30, x + 4.5, 30, T["metal-edge"], 1.5);
+    }
+    pins.push(...pins.map((pin2) => ({ ...pin2, name: `Wire ${pin2.number}`, role: "wire entry", y: 3 * p })));
+    return art(w, h, `${n}-way screw terminal`, s + tag("body", body), pins);
+  }
+  function pinHeader({ ways = 4 } = {}) {
+    const T = tokens(), p = T.pitch, n = Math.min(20, Math.max(2, Math.round(ways) || 4)), h = 3 * p, pins = [];
+    let posts = "", base = "";
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * p;
+      posts += rect(x - 1.3, 0.5, 2.6, h - 1, T.brass, { rx: 0.55, ...edge(T, T["brass-edge"], 0.5) }) + line(x - 0.6, 1, x - 0.6, h - 1, "#fff", 0.55, { "stroke-opacity": 0.65 });
+      base += rect(x - p / 2 + 0.25, p, p - 0.5, p, T["plastic-black"], { rx: 1.6, ...edge(T, T["chip-edge"], 0.5) }) + bevel(T, x - p / 2 + 0.25, p, p - 0.5, p, 1, 1.6);
+      pins.push({ name: String(i + 1), number: i + 1, role: "contact", x, y: h });
+    }
+    pins.push(...pins.map((pin2) => ({ ...pin2, name: `Post ${pin2.number}`, role: "mating post", y: 0 })));
+    return art(n * p, h, `${n}-way pin header`, posts + tag("body", base), pins);
+  }
+  function panel(rotary, value) {
+    const T = tokens(), p = T.pitch, w = p * 6, h = p * 8, c = w / 2, y = p * 3;
+    const pins = (rotary ? ["1", "W", "2"] : ["1", "COM", "3"]).map((name, i) => ({
+      name,
+      number: i + 1,
+      role: i === 1 ? rotary ? "wiper" : "common" : rotary ? "track" : "throw",
+      x: p + 2 * p * i,
+      y: h
+    }));
+    let s = "";
+    for (const pin2 of pins) {
+      s += wire(pin2.x, 5 * p, pin2.x, h);
+      s += rect(pin2.x - 3.2, 5.3 * p, 6.4, 13, T.brass, { rx: 1, ...edge(T, T["brass-edge"], 0.6) });
+      s += circle(pin2.x, 6.2 * p, 1.65, T["chip-edge"]);
+    }
+    if (rotary) {
+      s += tag("body", circle(c, y, c - 1, T.metal, edge(T, T["metal-edge"]))) + circle(c, y, c - 1, sheen("metal"));
+      s += circle(c, y, 24, T["plastic-black"], edge(T, T["chip-edge"]));
+      for (let i = 1; i < 24; i++) {
+        const a2 = i * Math.PI / 12;
+        s += line(
+          c + 20 * Math.sin(a2),
+          y + 20 * Math.cos(a2),
+          c + 23 * Math.sin(a2),
+          y + 23 * Math.cos(a2),
+          T["plastic-grey"],
+          1.3
+        );
+      }
+      s += circle(c, y, 18, T["chip-edge"]) + circle(c, y, 17, T["plastic-black"], { "data-hook": "knob", "data-cx": c, "data-cy": y });
+      const a = (value - 0.5) * Math.PI * 1.5;
+      s += line(c + 7 * Math.sin(a), y - 7 * Math.cos(a), c + 17 * Math.sin(a), y - 17 * Math.cos(a), T.silk, 2.5);
+      s += text(c, 52, "W", 5, T.silk);
+    } else {
+      s += tag("body", rect(3, 5, w - 6, 50, T["pcb-blue"], { rx: 3, ...edge(T, T["chip-edge"]) }));
+      s += bevel(T, 3, 5, w - 6, 50, 2, 3);
+      s += path("M12 29L20 15H37L45 29L37 43H20Z", T.metal, edge(T, T["metal-edge"]));
+      s += line(20, 16, 36, 16, "#fff", 0.85);
+      s += circle(c, y, 11, T["metal-edge"]) + circle(c, y, 8, T["chip-edge"]);
+      const x = c + (value === 1 ? -16 : 16);
+      s += line(c, y, x, y, T["chip-edge"], 9) + line(c, y, x, y, T.metal, 7) + line(c, y - 2, x, y - 2, "#fff", 0.8);
+      s += circle(x, y, 5, T.metal, edge(T, T["metal-edge"])) + circle(x, y, 5, sheen("metal"));
+      s += text(c, 51, "COM", 5, T.silk);
+    }
+    return art(
+      w,
+      h,
+      rotary ? `Panel potentiometer ${Math.round(value * 100)}%` : `Toggle switch, COM to ${value}`,
+      s,
+      pins
+    );
+  }
+  function toggleSwitch({ contact = 1 } = {}) {
+    return panel(false, contact === 3 ? 3 : 1);
+  }
+  function panelPotentiometer({ position = 0.5 } = {}) {
+    return panel(true, Math.min(1, Math.max(0, Number(position) || 0)));
+  }
+  function panelButton({ pressed = false, cap: cap2 = "red" } = {}) {
+    const T = tokens(), p = T.pitch, c = 3 * p, h = 8 * p;
+    const pins = [
+      { name: "1", number: 1, x: 2 * p, y: h, role: "contact" },
+      { name: "2", number: 2, x: 4 * p, y: h, role: "contact" }
+    ];
+    let s = "";
+    for (const pin2 of pins) {
+      s += wire(pin2.x, 5 * p, pin2.x, h);
+      s += rect(pin2.x - 3.8, 5 * p, 7.6, 17, T.metal, { rx: 1.4, ...edge(T, T["metal-edge"], 0.8) });
+      s += rect(pin2.x - 1.5, 6 * p, 3, 4.2, T["chip-edge"], { rx: 1 });
+    }
+    s += tag("body", circle(c, c, c - 0.6, T.metal, edge(T, T["metal-edge"])));
+    s += circle(c, c, c - 1, sheen("metal")) + circle(c, c, c - 3, "none", edge(T, T["metal-edge"], 0.6));
+    s += circle(c, c, 22, T["chip-edge"]) + circle(c, c, 20.5, T["plastic-black"]);
+    const y = c + (pressed ? 1 : -1.8), radius = pressed ? 17 : 19;
+    s += circle(c, y, radius, lensColor(T, cap2), {
+      "data-hook": "cap",
+      "data-axis": "y",
+      "data-travel": 2.8,
+      "data-cx": c,
+      "data-cy": c,
+      "data-pressed": pressed ? "true" : void 0,
+      ...edge(T, T["chip-edge"], 0.65)
+    });
+    s += circle(c, y, radius - 0.5, pressed ? "#000" : sheen("lens"), { "fill-opacity": pressed ? 0.22 : 0.8 });
+    s += circle(c, y, radius - 2.2, "none", {
+      stroke: "#fff",
+      "stroke-opacity": pressed ? 0.12 : 0.38,
+      "stroke-width": 0.75
+    });
+    return art(2 * c, h, pressed ? "Panel pushbutton, pressed" : "Panel pushbutton", s, pins);
+  }
+  var init_hardware = __esm({
+    "src/hardware.js"() {
       init_core();
       init_pieces();
     }
@@ -10665,20 +11400,38 @@ var PartsKit = (() => {
     irRemote: () => irRemote,
     joystick: () => joystick,
     keypad: () => keypad,
+    panelButton: () => panelButton,
+    panelPotentiometer: () => panelPotentiometer,
     potentiometer: () => potentiometer,
     pushbutton: () => pushbutton,
     rotaryDialer: () => rotaryDialer,
     rotaryEncoder: () => rotaryEncoder,
     slidePotentiometer: () => slidePotentiometer,
-    slideSwitch: () => slideSwitch
+    slideSwitch: () => slideSwitch,
+    toggleSwitch: () => toggleSwitch
   });
   var init_inputs2 = __esm({
     "src/families/inputs.js"() {
       init_inputs();
+      init_hardware();
     }
   });
 
   // src/actuators.js
+  function insulatedLead(T, d, color) {
+    const round = { "stroke-linecap": "round" };
+    const dark = color === T["band-black"];
+    return path(d, "none", {
+      ...round,
+      stroke: dark ? T.metal : T["metal-edge"],
+      "stroke-width": dark ? 3 : 2.6,
+      "stroke-opacity": dark ? 0.9 : 0.78
+    }) + path(d, "none", { ...round, stroke: color, "stroke-width": 1.55 });
+  }
+  function screwHead(T, x, y, r) {
+    const slot = r * 0.53;
+    return circle(x, y, r, T.metal, edge(T, T["lead-edge"], T["stroke-fine"])) + circle(x, y, r, sheen("metal")) + line(x - slot, y, x + slot, y, T["lead-edge"], r * 0.32) + line(x, y - slot, x, y + slot, T["lead-edge"], r * 0.32);
+  }
   function servo(props) {
     props = props || {};
     const T = tokens();
@@ -10704,10 +11457,10 @@ var PartsKit = (() => {
       ["#c62828", 0],
       ["#f28c28", p]
     ].forEach((wr) => {
-      s += path(
+      s += insulatedLead(
+        T,
         `M${r2(bx)} ${r2(sy + wr[1] * 0.35)}C${r2(bx - 3 * p)} ${r2(sy + wr[1] * 0.35)} ${r2(3.5 * p)} ${r2(sy + wr[1])} ${r2(1.6 * p)} ${r2(sy + wr[1])}`,
-        "none",
-        { stroke: wr[0], "stroke-width": 1.6, "stroke-linecap": "round" }
+        wr[0]
       );
     });
     s += tag(
@@ -10722,7 +11475,8 @@ var PartsKit = (() => {
       )
     );
     pins.forEach((pn) => {
-      s += rect(pn.x - 1.5, pn.y - 1.5, 3, 3, T.cavity, { rx: 0.4 });
+      s += rect(pn.x - 1.5, pn.y - 1.5, 3, 3, T.cavity, { rx: 0.4, ...edge(T, T["plastic-grey"], T["stroke-detail"]) });
+      s += rect(pn.x + 4, pn.y - 1.2, 3, 2.4, T["plastic-grey"], { rx: 0.4 });
     });
     s += tag(
       "body",
@@ -10735,14 +11489,23 @@ var PartsKit = (() => {
         Object.assign({ rx: 1 }, edge(T, T["plastic-blue-edge"]))
       ) + rect(bx, by, bw, bh, T["plastic-blue"], Object.assign({ rx: 1.2 }, edge(T, T["plastic-blue-edge"])))
     );
-    s += bevel(T, bx, by, bw, bh, 1.8);
+    s += bevel(T, bx, by, bw, bh, 1.8, 1.2);
     [bx - 2.6 * mm, bx + bw + 2.6 * mm].forEach((x) => {
+      s += circle(x, sy, 1.55 * mm, sheen("lens"), { "fill-opacity": 0.72 });
       s += circle(x, sy, 1 * mm, T.hole, edge(T, T["plastic-blue-edge"], T["stroke-fine"]));
     });
-    s += circle(sx, sy, 5.8 * mm, T["plastic-blue"], edge(T, T["plastic-blue-edge"], T["stroke-detail"])) + circle(sx, sy, 5.8 * mm, "#ffffff", { "fill-opacity": 0.08 });
+    s += rect(bx + 1.4 * mm, by + 1.3 * mm, bw - 2.8 * mm, bh - 2.6 * mm, "none", {
+      rx: 1.6,
+      ...edge(T, T["plastic-blue-edge"], T["stroke-detail"])
+    });
     s += circle(sx + 8.2 * mm, sy, 3.4 * mm, T["plastic-blue"], edge(T, T["plastic-blue-edge"], T["stroke-detail"]));
-    s += rect(bx + 2, by + 1.5, bw - 4, 1.8 * mm, "#ffffff", { rx: 1, "fill-opacity": T["opacity-light"] * 0.5 });
+    s += circle(sx + 8.2 * mm, sy, 3.4 * mm, sheen("lens"));
+    s += circle(sx, sy, 5.8 * mm, T["plastic-blue"], edge(T, T["plastic-blue-edge"], T["stroke-detail"])) + circle(sx, sy, 5.8 * mm, sheen("lens")) + circle(sx, sy, 3.2 * mm, T["plastic-blue-edge"], { ...edge(T, T["plastic-blue"], 1.3) });
     const hornLen = 18 * mm;
+    const holes = Array.from(
+      { length: 6 },
+      (_, i) => circle(sx, sy - (5 + 2.5 * i) * mm, 0.48 * mm, T.cavity, edge(T, T["plastic-white-edge"], 0.55))
+    ).join("");
     s += el(
       "g",
       {
@@ -10754,14 +11517,10 @@ var PartsKit = (() => {
         transform: `rotate(${r2(-angle)} ${r2(sx)} ${r2(sy)})`
       },
       path(
-        `M${r2(sx - 2.2 * mm)} ${r2(sy)}a${r2(2.2 * mm)} ${r2(2.2 * mm)} 0 1 1 ${r2(4.4 * mm)} 0L${r2(sx + 1.4 * mm)} ${r2(sy - hornLen)}a${r2(1.4 * mm)} ${r2(1.4 * mm)} 0 0 0 ${r2(-2.8 * mm)} 0Z`,
+        `M${r2(sx - 2.2 * mm)} ${r2(sy)}a${r2(2.2 * mm)} ${r2(2.2 * mm)} 0 0 0 ${r2(4.4 * mm)} 0L${r2(sx + 1.4 * mm)} ${r2(sy - hornLen)}a${r2(1.4 * mm)} ${r2(1.4 * mm)} 0 0 0 ${r2(-2.8 * mm)} 0Z`,
         T["plastic-white"],
         Object.assign({ "stroke-linejoin": "round" }, edge(T, T["plastic-white-edge"], T["stroke-detail"]))
-      ) + path(`M${r2(sx)} ${r2(sy - 5 * mm)}V${r2(sy - hornLen + 2.6 * mm)}`, "none", {
-        stroke: T["plastic-white-edge"],
-        "stroke-width": 0.6,
-        "stroke-dasharray": "1.6 1.9"
-      }) + circle(sx, sy, 1.4 * mm, T.metal, edge(T, T["metal-edge"], T["stroke-fine"])) + circle(sx, sy, 0.6 * mm, T["metal-edge"])
+      ) + holes + circle(sx, sy, 2.45 * mm, T["plastic-white"], edge(T, T["plastic-white-edge"], T["stroke-detail"])) + screwHead(T, sx, sy, 1.4 * mm)
     );
     return art(w, h, `Micro servo at ${r2(angle)}°`, s, pins);
   }
@@ -10796,20 +11555,29 @@ var PartsKit = (() => {
       T.metal,
       Object.assign({ rx: 0.06 * bw }, edge(T, T["metal-edge"], T["stroke-detail"]))
     );
-    s += bevel(T, bx + 0.06 * bw, by + 0.06 * bw, 0.88 * bw, 0.88 * bw, 2.2) + rect(bx + 0.06 * bw + 0.7, by + 0.06 * bw + 0.7, 0.88 * bw - 1.4, 0.88 * bw - 1.4, sheen("metal"), {
+    s += bevel(T, bx + 0.06 * bw, by + 0.06 * bw, 0.88 * bw, 0.88 * bw, 2.2, 0.06 * bw) + rect(bx + 0.06 * bw + 0.7, by + 0.06 * bw + 0.7, 0.88 * bw - 1.4, 0.88 * bw - 1.4, sheen("metal"), {
       rx: 0.06 * bw,
       "fill-opacity": 0.5
     });
-    const hole2 = frame >= 40 ? 31 * mm / 2 : frame * 0.37;
+    const hole2 = frame >= 40 ? 31 * mm / 2 : bw * 0.35;
     [
       [-1, -1],
       [1, -1],
       [-1, 1],
       [1, 1]
     ].forEach((c) => {
-      s += circle(cx + c[0] * hole2, cy + c[1] * hole2, 1.5 * mm, T.hole, edge(T, T["metal-edge"], T["stroke-fine"]));
+      const x = cx + c[0] * hole2;
+      const y = cy + c[1] * hole2;
+      s += circle(x, y, Math.min(2.2 * mm, 0.08 * bw), T["metal-edge"], edge(T, T["plastic-white"], 0.65));
+      s += circle(x, y, 1.5 * mm, T.hole, edge(T, T["lead-edge"], T["stroke-detail"]));
     });
-    s += circle(cx, cy, 11 * mm, T.metal, edge(T, T["metal-edge"], T["stroke-detail"])) + circle(cx, cy, 11 * mm, "#000000", { "fill-opacity": 0.06 });
+    const boss = Math.min(11 * mm, 0.38 * bw);
+    s += circle(cx, cy, boss, T["metal-edge"], edge(T, T["lead-edge"], T["stroke-detail"])) + circle(cx, cy, boss - 1.8, T.metal) + circle(cx, cy, boss - 1.8, sheen("metal")) + circle(cx, cy, 6 * mm, T["lead-edge"], edge(T, T["metal-edge"], 1.2)) + circle(cx, cy, 5.1 * mm, T["plastic-black"], edge(T, T["plastic-black-edge"], T["stroke-detail"])) + circle(cx, cy, 3.55 * mm, T["metal-edge"]) + circle(cx, cy, 3.55 * mm, sheen("metal"));
+    const shaft = path(
+      `M${r2(cx - 1.5 * mm)} ${r2(cy - 2 * mm)}h${r2(3 * mm)}A${r2(2.5 * mm)} ${r2(2.5 * mm)} 0 1 1 ${r2(cx - 1.5 * mm)} ${r2(cy - 2 * mm)}Z`,
+      T["chip-print"],
+      edge(T, T["lead-edge"], 0.9)
+    ) + line(cx, cy - 1.75 * mm, cx, cy - 0.4 * mm, T["lead-edge"], 1.5);
     if (biaxial) {
       const outerPtr = pointer ? path(
         `M${r2(cx - 0.85 * mm)} ${r2(cy - 3.6 * mm)}L${r2(cx)} ${r2(cy - 8.6 * mm)}L${r2(cx + 0.85 * mm)} ${r2(cy - 3.6 * mm)}Z`,
@@ -10844,13 +11612,7 @@ var PartsKit = (() => {
           "data-cy": r2(cy),
           transform: `rotate(${r2(angle)} ${r2(cx)} ${r2(cy)})`
         },
-        innerPtr + tag(
-          "rotor",
-          circle(cx, cy, 2.5 * mm, T.metal, edge(T, T["metal-edge"], T["stroke-fine"])) + path(`M${r2(cx - 2.5 * mm * 0.6)} ${r2(cy - 2 * mm)}h${r2(3 * mm)}`, "none", {
-            stroke: T["metal-edge"],
-            "stroke-width": 0.8
-          })
-        )
+        innerPtr + tag("rotor", shaft)
       );
     } else {
       const ptr = pointer ? path(
@@ -10868,10 +11630,7 @@ var PartsKit = (() => {
           "data-cy": r2(cy),
           transform: `rotate(${r2(angle)} ${r2(cx)} ${r2(cy)})`
         },
-        ptr + circle(cx, cy, 2.5 * mm, T.metal, edge(T, T["metal-edge"], T["stroke-fine"])) + path(`M${r2(cx - 1.8 * mm)} ${r2(cy - 1.75 * mm)}h${r2(3.6 * mm)}`, "none", {
-          stroke: T["metal-edge"],
-          "stroke-width": 0.9
-        })
+        ptr + shaft
       );
     }
     const hdr = header({
@@ -10884,21 +11643,17 @@ var PartsKit = (() => {
       size: PIN_LABEL,
       rotate: names.length > 4
     });
-    const cols = [
-      T["band-blue"],
-      T["band-red"],
-      T["band-green"],
-      T["resistor-smd"],
-      T["band-blue"],
-      T["band-red"],
-      T["band-green"],
-      T["resistor-smd"]
-    ];
+    const cols = [T["band-blue"], T["band-red"], T["band-green"], T["band-black"]];
+    const exitY = by + bw - 2;
     hdr.pins.forEach((pn, i) => {
-      s += path(
-        `M${r2(cx + (i - (names.length - 1) / 2) * 0.35 * p)} ${r2(by + bw - 2)}C${r2(cx + (i - (names.length - 1) / 2) * 0.35 * p)} ${r2(by + bw + 0.9 * p)} ${r2(pn.x)} ${r2(by + bw + 0.2 * p)} ${r2(pn.x)} ${r2(pn.y - (names.length > 4 ? 1.9 : 1) * p)}`,
-        "none",
-        { stroke: cols[i % cols.length], "stroke-width": 1.5, "stroke-linecap": "round" }
+      const bank = names.length === 8 ? Math.sign(pn.x - cx) * 2 * p : 0;
+      const start = r2(cx + bank + (pn.x - cx - bank) * 0.46);
+      const end = pn.y - (names.length > 4 ? 1.35 : 1) * p;
+      const halfway = r2((exitY + end) / 2);
+      s += insulatedLead(
+        T,
+        `M${start} ${r2(exitY)}C${start} ${halfway} ${pn.x} ${halfway} ${pn.x} ${r2(end)}`,
+        cols[i % cols.length]
       );
     });
     s += hdr.svg;
@@ -10973,6 +11728,7 @@ var PartsKit = (() => {
     s += text(cx, cy + 3.2 * mm, "28BYJ-48", PIN_LABEL + 0.4, T["band-black"], { "font-weight": 600 });
     s += text(cx, cy + 5.6 * mm, `5VDC ${lotCode("28BYJ")}`, PIN_LABEL, T["band-black"], { "fill-opacity": 0.8 });
     s += circle(cx, sy, 4.6 * mm, T.metal, edge(T, T["metal-edge"], T["stroke-detail"]));
+    s += circle(cx, sy, 4.6 * mm, sheen("metal")) + circle(cx, sy, 2.9 * mm, T["lead-edge"]);
     const gearedPtr = pointer ? path(
       `M${r2(cx - 0.7 * mm)} ${r2(sy - 1.6 * mm)}L${r2(cx)} ${r2(sy - 5.4 * mm)}L${r2(cx + 0.7 * mm)} ${r2(sy - 1.6 * mm)}Z`,
       T["plastic-red"],
@@ -10988,7 +11744,7 @@ var PartsKit = (() => {
         "data-cy": r2(sy),
         transform: `rotate(${r2(angle)} ${r2(cx)} ${r2(sy)})`
       },
-      gearedPtr + path(flatted(cx, sy, 2.5 * mm, 1.5 * mm, "x"), T.brass, edge(T, T["brass-edge"], T["stroke-fine"])) + line(cx, sy - 1.6 * mm, cx, sy - 0.4 * mm, T["brass-edge"], 0.8)
+      gearedPtr + path(flatted(cx, sy, 2.5 * mm, 1.5 * mm, "x"), T.brass, edge(T, T["brass-edge"], T["stroke-fine"])) + line(cx, sy - 1.6 * mm, cx, sy - 0.4 * mm, T["band-brown"], 1.2)
     );
     s += hdr.svg;
     const at = new Map(hdr.pins.map((pn) => [pn.name, pn]));
@@ -11038,15 +11794,18 @@ var PartsKit = (() => {
       )
     );
     s += rect(bx + 2, by + 1.2, bw - 4, 1.4, "#ffffff", { rx: 0.7, "fill-opacity": T["opacity-light"] * 0.5 });
+    s += bevel(T, bx, by, bw, bh, 1.4, 1.2);
     pins.forEach((pn, i) => {
+      const coil = i % 4 === 3;
+      if (coil && props.energised) s += circle(pn.x, pn.y, 3.15, T["chip-print"], edge(T, T["plastic-amber-edge"], 0.75));
       s += circle(
         pn.x,
         pn.y,
         1.4,
-        "#000000",
-        Object.assign({ "fill-opacity": 0.4 }, edge(T, T["plastic-amber-edge"], T["stroke-fine"]))
+        coil && props.energised ? T["plastic-black"] : T["plastic-amber-edge"],
+        edge(T, T["plastic-amber-edge"], T["stroke-fine"])
       );
-      s += text(pn.x, i < 4 ? cy - 8 : cy + 11.4, pn.name, PIN_LABEL, T["plastic-black"]);
+      s += text(coil ? pn.x - 4 : pn.x, i < 4 ? cy - 7.3 : cy + 10.7, pn.name, PIN_LABEL, T["plastic-black"]);
     });
     s += text(bx + bw / 2, cy - 2.2, "KS2E-M-DC5", PIN_LABEL + 0.4, T["plastic-black"], { "font-weight": 600 });
     s += text(bx + bw / 2, cy + 3, `DPDT 5V ${lotCode("KS2E")}`, PIN_LABEL, T["plastic-black"], {
@@ -11057,26 +11816,27 @@ var PartsKit = (() => {
   }
   function twoLeads(T, names, from, x0, y) {
     const p = T.pitch;
-    const hdr = header({
-      x: r2(x0),
-      y,
-      labels: names,
-      kind: "leg",
-      side: "above",
-      silk: "currentColor",
-      size: PIN_LABEL
-    });
+    const hdr = header({ x: r2(x0), y, count: 2, names, kind: "leg" });
     let s = "";
+    let ends = "";
     [T["band-red"], T["band-black"]].forEach((col, i) => {
       const pn = hdr.pins[i];
       const f = from[i];
-      s += path(
-        `M${r2(f[0])} ${r2(f[1])}C${r2(f[0] - 1.2 * p)} ${r2(f[1] + 0.4 * p)} ${r2(pn.x)} ${r2(pn.y - 2.4 * p)} ${r2(pn.x)} ${r2(pn.y - 1 * p)}`,
-        "none",
-        { stroke: col, "stroke-width": 1.5, "stroke-linecap": "round" }
+      const tip = pn.y - 0.5 * p;
+      s += insulatedLead(
+        T,
+        `M${r2(f[0])} ${r2(f[1])}C${r2(f[0] - 1.2 * p)} ${r2(f[1] + 0.4 * p)} ${r2(pn.x)} ${r2(pn.y - 2.4 * p)} ${r2(pn.x)} ${r2(tip)}`,
+        col
       );
+      ends += tag(
+        "leg",
+        line(pn.x, tip, pn.x, pn.y, T["lead-edge"], T["lead-width"], { "stroke-linecap": "butt" }) + line(pn.x, tip, pn.x, pn.y, T.lead, T["lead-width"] - 1, { "stroke-linecap": "butt" })
+      );
+      ends += text(pn.x + (i ? 2.6 : -2.6), pn.y - 3.8, pn.name, PIN_LABEL, "currentColor", {
+        "text-anchor": i ? "start" : "end"
+      });
     });
-    return { svg: s, pins: hdr.pins, header: hdr.svg };
+    return { svg: s, pins: hdr.pins, header: ends };
   }
   function flatted(cx, cy, r, d, axis) {
     const a = Math.sqrt(Math.max(0, r * r - d * d));
@@ -11214,18 +11974,38 @@ var PartsKit = (() => {
           edge(T, T["brass-edge"], T["stroke-fine"])
         );
       });
-      s += bevel(T, gx, cy - gh / 2, gl, gh, 1.8);
+      s += rect(canX + cap2 + 1, cy - ch / 2 + 0.6, 1.15 * mm, ch - 1.2, T["metal-edge"], { "fill-opacity": 0.55 });
+      s += rect(canX + cap2 + 1, cy - ch / 2 + 0.6, 1.15 * mm, ch - 1.2, sheen("metal"));
+      s += bevel(T, gx, cy - gh / 2, gl, gh, 2.4, 1.4);
+      s += rect(gx + 1.4 * mm, cy - gh / 2 + 1.4 * mm, gl - 2.8 * mm, gh - 2.8 * mm, "none", {
+        rx: 1.6 * mm,
+        stroke: T["brass-edge"],
+        "stroke-opacity": 0.55,
+        "stroke-width": T["stroke-detail"]
+      });
+      for (const sign of [-1, 1]) {
+        const y = cy + sign * 6 * mm;
+        s += rect(gx + 2 * mm, y - 0.7 * mm, 8 * mm, 1.4 * mm, T["band-yellow"], {
+          rx: 1.2,
+          ...edge(T, T["band-gold"], 0.65)
+        });
+        s += bevel(T, gx + 2 * mm, y - 0.7 * mm, 8 * mm, 1.4 * mm, 1, 1.2);
+      }
       [
         [gx + 2.6 * mm, cy - gh / 2 + 2.6 * mm],
         [gx + 2.6 * mm, cy + gh / 2 - 2.6 * mm],
         [gx + gl - 2.6 * mm, cy - gh / 2 + 2.6 * mm],
         [gx + gl - 2.6 * mm, cy + gh / 2 - 2.6 * mm]
       ].forEach((c) => {
-        s += circle(c[0], c[1], 1.1 * mm, T.metal, edge(T, T["metal-edge"], T["stroke-fine"]));
+        s += circle(c[0], c[1], 1.85 * mm, T["band-gold"], edge(T, T["brass-edge"], T["stroke-fine"]));
+        s += screwHead(T, c[0], c[1], 1.25 * mm);
       });
+      s += circle(gx + 14 * mm, cy, 2.65 * mm, sheen("lens"), edge(T, T["band-gold"], T["stroke-detail"]));
       s += circle(gx + 14 * mm, cy, 1.6 * mm, T.cavity, edge(T, T["brass-edge"], T["stroke-detail"]));
-      s += text(gx + 14 * mm, cy - 3.6 * mm, "1:48", PIN_LABEL, T["brass-edge"], { "font-weight": 600 });
-      s += circle(cx, cy, 4.6 * mm, T["band-yellow"], edge(T, T["brass-edge"], T["stroke-detail"]));
+      s += text(gx + 14 * mm, cy - 4 * mm, "1:48", PIN_LABEL + 1.2, T["band-brown"], { "font-weight": 600 });
+      s += circle(cx, cy, 5.35 * mm, T["band-gold"], edge(T, T["brass-edge"], T["stroke-detail"]));
+      s += circle(cx, cy, 4.95 * mm, T["band-yellow"]) + circle(cx, cy, 4.95 * mm, sheen("lens"));
+      s += circle(cx, cy, 3.05 * mm, T["brass-edge"]);
       const ttBlur = el(
         "g",
         { "data-hook": "rotor-blur", opacity: r2(blur), "pointer-events": "none" },
@@ -11241,8 +12021,8 @@ var PartsKit = (() => {
           T["plastic-white"],
           edge(T, T["plastic-white-edge"], T["stroke-detail"])
         ) + path(`M${r2(cx)} ${r2(cy - 0.5 * mm)}V${r2(cy - 2.1 * mm)}`, "none", {
-          stroke: T["plastic-white-edge"],
-          "stroke-width": 0.8,
+          stroke: T["metal-edge"],
+          "stroke-width": 1.2,
           "stroke-linecap": "round"
         }),
         cx,
@@ -11318,17 +12098,24 @@ var PartsKit = (() => {
       { "data-hook": "pump", "data-running": running ? "true" : "false" }
     );
     s += bevel(T, bx, by, bl, bh, 2.2, 5 * mm);
+    s += bevel(T, ox - 3.75 * mm, by - nozzle, 7.5 * mm, nozzle, 1.4, 0.8);
+    for (const y of [by - nozzle + 1.8 * mm, by - 1.6 * mm]) {
+      s += rect(ox - 4.15 * mm, y, 8.3 * mm, 1.35 * mm, T["plastic-black"], {
+        rx: 0.8,
+        ...edge(T, T["plastic-black-edge"], 0.6)
+      });
+      s += bevel(T, ox - 4.15 * mm, y, 8.3 * mm, 1.35 * mm, 0.9, 0.8);
+    }
+    s += rect(bx + 1, by + 1, bl - 2, bh - 2, sheen("lens"), { rx: 5 * mm, "fill-opacity": 0.44 });
     s += rect(ox - 2.6 * mm, by - nozzle + 0.6 * mm, 5.2 * mm, 1.2 * mm, T.cavity, { rx: 0.5 });
-    s += path(`M${r2(bx + bl - 15 * mm)} ${r2(by + 0.6)}V${r2(by + bh - 0.6)}`, "none", {
-      stroke: T["plastic-black-edge"],
-      "stroke-width": T["stroke-detail"]
-    });
+    const seam = bx + bl - 15 * mm;
+    s += rect(seam - mm, by, 2 * mm, bh, T["plastic-black"], { rx: 1, ...edge(T, T["plastic-black-edge"], 0.7) });
+    s += bevel(T, seam - mm, by, 2 * mm, bh, 1.2, 1);
+    const grille = bx + bl - 4.2 * mm;
     [-1, 0, 1].forEach((k) => {
-      s += rect(bx + bl - 3.4 * mm, cy + k * 3 * mm - 0.6 * mm, 2.2 * mm, 1.2 * mm, T.cavity, { rx: 0.5 });
-    });
-    s += rect(bx + 3 * mm, by + 1.6 * mm, bl - 6 * mm, 1.4 * mm, "#ffffff", {
-      rx: 0.7,
-      "fill-opacity": T["opacity-light"] * 0.4
+      const y = cy + k * 3 * mm;
+      s += rect(grille, y - 0.65 * mm, 3 * mm, 1.55 * mm, T["plastic-grey"], { rx: 1 });
+      s += rect(grille, y - 0.8 * mm, 3 * mm, 1.4 * mm, T.glass, { rx: 1 });
     });
     s += leads.header;
     return art(w, h, `Water pump${running ? ", running" : ""}`, s, leads.pins);
@@ -11355,14 +12142,18 @@ var PartsKit = (() => {
       T,
       names,
       [
-        [fx - 0.6 * mm, cy - 1.8 * mm],
-        [fx - 0.6 * mm, cy + 1.8 * mm]
+        [fx, cy - 1.8 * mm],
+        [fx, cy + 1.8 * mm]
       ],
       p,
       h - 0.6 * p
     );
     s += leads.svg;
     const fe = fx + fl;
+    s += rect(fx - mm, cy - 2.7 * mm, 1.5 * mm, 5.4 * mm, T["plastic-black"], {
+      rx: 0.6,
+      ...edge(T, T["metal-edge"], T["stroke-fine"])
+    });
     s += tag(
       "body",
       rect(fx, fy, fl, fh, T.metal, Object.assign({ rx: 0.6 }, edge(T, T["metal-edge"]))) + rect(
@@ -11381,21 +12172,23 @@ var PartsKit = (() => {
         Object.assign({ rx: 0.6 }, edge(T, T["brass-edge"], T["stroke-fine"]))
       )
     );
-    s += rect(fx + plate + 1.6 * mm, fy + plate + 1.2 * mm, fl - 2 * plate - 3.2 * mm, 1.2 * mm, "#ffffff", {
-      rx: 0.6,
-      "fill-opacity": T["opacity-light"] * 0.6
-    });
-    s += text(fx + fl / 2, cy + 1.2 * mm, `${String(volts)}V`, PIN_LABEL, T["plastic-black"], { "font-weight": 600 });
-    const sx0 = fe + 0.4 * mm;
-    const sx1 = fe + out - 1.8 * mm;
-    const turns = 6;
-    let d = `M${r2(sx0)} ${r2(cy)}`;
+    s += bevel(T, fx, fy, fl, fh, 1.5, 0.6);
+    const tapeX = fx + plate + 0.8 * mm;
+    const tapeW = fl - 2 * plate - 1.6 * mm;
+    s += rect(tapeX, cy - 4.9 * mm, tapeW, 9.8 * mm, sheen("metal"), { rx: 0.6, "fill-opacity": 0.7 });
+    s += rect(tapeX, cy - 3.9 * mm, tapeW, 1.15 * mm, "#ffffff", { "fill-opacity": T["opacity-light"] });
+    s += rect(tapeX, cy + 2.8 * mm, tapeW, 1.6 * mm, "#000000", { "fill-opacity": T["opacity-shade"] });
+    s += text(fx + fl / 2, cy + 2, `${String(volts)}V`, PIN_LABEL + 2, T["plastic-black"], { "font-weight": 600 });
+    const turns = 5;
+    const step = (out - 1.6 * mm - 1.4) / turns;
+    const top = cy - 3 * mm, bottom = cy + 3 * mm;
+    let rear = "", front = "";
     for (let i = 0; i < turns; i++) {
-      const x = sx0 + (i + 0.5) * (sx1 - sx0) / turns;
-      d += `L${r2(x)} ${r2(cy + (i % 2 ? 1 : -1) * 2.6 * mm)}`;
+      const x = fe + 0.7 + i * step;
+      rear += `M${r2(x)} ${r2(bottom)}L${r2(x + step / 2)} ${r2(top)}`;
+      front += `M${r2(x + step / 2)} ${r2(top)}L${r2(x + step)} ${r2(bottom)}`;
     }
-    d += `L${r2(sx1)} ${r2(cy)}`;
-    s += path(d, "none", { stroke: T["metal-edge"], "stroke-width": 0.8, "stroke-linejoin": "round" });
+    s += path(rear, "none", { stroke: T["lead-edge"], "stroke-width": 1.1, "stroke-linecap": "round" });
     s += el(
       "g",
       {
@@ -11410,14 +12203,14 @@ var PartsKit = (() => {
         4.5 * mm,
         T.metal,
         Object.assign({ rx: 0.4 }, edge(T, T["metal-edge"], T["stroke-detail"]))
-      ) + rect(
+      ) + rect(fe, cy - 2.25 * mm, out, 4.5 * mm, sheen("metal")) + path(front, "none", { stroke: T["lead-edge"], "stroke-width": 1.45, "stroke-linecap": "round" }) + path(front, "none", { stroke: T["chip-print"], "stroke-width": 0.6, "stroke-linecap": "round" }) + rect(
         fe + out - 1.6 * mm,
         cy - 3.6 * mm,
         1.6 * mm,
         7.2 * mm,
         T.metal,
         Object.assign({ rx: 0.4 }, edge(T, T["metal-edge"], T["stroke-detail"]))
-      )
+      ) + bevel(T, fe + out - 1.6 * mm, cy - 3.6 * mm, 1.6 * mm, 7.2 * mm, 1, 0.4)
     );
     s += leads.header;
     return art(w, h, `Solenoid, ${position >= 1 ? "pulled in" : position <= 0 ? "released" : "moving"}`, s, leads.pins);
@@ -11462,9 +12255,64 @@ var PartsKit = (() => {
     }
   });
 
+  // src/a4988.js
+  function a4988Carrier() {
+    const T = tokens(), p = T.pitch, w = 6 * p, h = 8 * p;
+    const rows = [
+      ["ENABLE", "MS1", "MS2", "MS3", "RESET", "SLEEP", "STEP", "DIR"],
+      ["VMOT", "GND", "2B", "2A", "1A", "1B", "VDD", "GND.2"]
+    ];
+    const pins = [];
+    let s = tag(
+      "body",
+      rect(0.5, 0.5, w - 1, h - 1, T["pcb-green"], { rx: 1, ...edge(T, T["pcb-green-edge"]) }) + bevel(T, 0.5, 0.5, w - 1, h - 1, 1.2, 1)
+    );
+    for (const [side, names] of rows.entries()) {
+      for (const [i, name] of names.entries()) {
+        const x = (side ? 5.5 : 0.5) * p, y = (i + 0.5) * p;
+        pins.push({
+          name,
+          x,
+          y,
+          ...name === "VMOT" && { signal: "power", role: "motor supply" },
+          ...name === "VDD" && { role: "logic supply" },
+          ...["RESET", "ENABLE", "SLEEP"].includes(name) && { activeLow: true }
+        });
+        s += circle(x, y, 3, T.pad, edge(T, T["brass-edge"], 0.4)) + circle(x, y, 1.65, T.hole);
+        const label = name.startsWith("GND") ? "GND" : name === "ENABLE" ? "EN" : name === "RESET" ? "RST" : name === "SLEEP" ? "SLP" : name;
+        s += text(side ? w - 8.8 : 8.8, y + 1.4, label, 4, T.silk, { "text-anchor": side ? "end" : "start" });
+      }
+    }
+    const cx = w / 2;
+    for (const x of [cx - 4, cx + 4]) {
+      s += rect(x - 2.5, 3, 5, 9, T.metal, { rx: 0.4 }) + rect(x - 2.5, 4.3, 5, 6.4, T["chip-edge"]);
+      s += rect(x - 2.5, 43, 5, 8, T.metal, { rx: 0.4 }) + rect(x - 2.5, 44.3, 5, 5.4, T["cap-ceramic"]);
+    }
+    s += rect(cx - 8.4, 20, 16.8, 16.8, T.chip, { rx: 1, ...edge(T, T["chip-edge"], 0.7) });
+    s += bevel(T, cx - 8.4, 20, 16.8, 16.8, 1, 1) + circle(cx - 6, 22.5, 0.8, T.metal);
+    s += text(cx, 30, "A4988", 4.5, T["chip-print"]);
+    for (let i = 0; i < 7; i++) {
+      const d = (i - 3) * 2.1;
+      for (const sign of [-1, 1]) {
+        s += line(cx + d, 28.4 + sign * 8.6, cx + d, 28.4 + sign * 9.9, T.metal, 1.1);
+        s += line(cx + sign * 8.6, 28.4 + d, cx + sign * 9.9, 28.4 + d, T.metal, 1.1);
+      }
+    }
+    s += rect(cx - 6.5, 55, 13, 15, T["plastic-blue"], { rx: 1.4, ...edge(T, T["plastic-blue-edge"], 0.7) });
+    s += circle(cx, 62.5, 5.8, T.metal, edge(T, T["metal-edge"], 0.6));
+    s += line(cx - 2.7, 65.2, cx + 2.7, 59.8, T["plastic-grey"], 1.6);
+    return art(w, h, "A4988 stepper motor driver", s, pins);
+  }
+  var init_a4988 = __esm({
+    "src/a4988.js"() {
+      init_core();
+    }
+  });
+
   // src/families/modules.js
   var modules_exports = {};
   __export(modules_exports, {
+    a4988Carrier: () => a4988Carrier,
     ams1117Module: () => ams1117Module,
     ds3231Module: () => ds3231Module,
     hx711Board: () => hx711Board,
@@ -11488,6 +12336,7 @@ var PartsKit = (() => {
       init_modules();
       init_sensors();
       init_pixels();
+      init_a4988();
     }
   });
 
@@ -11498,6 +12347,9 @@ var PartsKit = (() => {
   function ne555Timer(props) {
     return chipTemplate({
       label: "NE555",
+      activeLow: ["RESET"],
+      aliases: { TRIG: ["Trigger"], THR: ["Threshold"], DIS: ["Discharge"], CTRL: ["Control voltage"] },
+      roles: { TRIG: "input", OUT: "output", RESET: "input", CTRL: "input", THR: "input", DIS: "open collector" },
       package: packageOf(props, "dip"),
       pins: ["GND", "TRIG", "OUT", "RESET", "CTRL", "THR", "DIS", "VCC"]
     });
@@ -11505,6 +12357,9 @@ var PartsKit = (() => {
   function shiftRegister595(props) {
     return chipTemplate({
       label: "74HC595",
+      activeLow: ["MR", "OE"],
+      aliases: { MR: ["SRCLR"], SHCP: ["SRCLK"], STCP: ["RCLK"], DS: ["SER"], OE: ["Output enable"] },
+      roles: { MR: "input", OE: "input", SHCP: "clock", STCP: "clock", DS: "input", Q7S: "output" },
       package: packageOf(props, "dip"),
       pins: ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "GND", "Q7S", "MR", "SHCP", "STCP", "OE", "DS", "Q0", "VCC"]
     });
@@ -11512,6 +12367,7 @@ var PartsKit = (() => {
   function shiftRegister165(props) {
     return chipTemplate({
       label: "74HC165",
+      activeLow: ["PL", "CE"],
       package: packageOf(props, "dip"),
       pins: ["PL", "CP", "D4", "D5", "D6", "D7", "Q7_N", "GND", "Q7", "DS", "D0", "D1", "D2", "D3", "CE", "VCC"]
     });
@@ -11519,6 +12375,7 @@ var PartsKit = (() => {
   function ledDriver595(props) {
     return chipTemplate({
       label: "NLSF595",
+      activeLow: ["OE", "SCLR"],
       package: packageOf(props, "tssop"),
       pins: ["QB", "QC", "QD", "QE", "QF", "QG", "QH", "GND", "SQH", "SCLR", "SCK", "RCK", "OE", "SI", "QA", "VCC"]
     });
@@ -11530,9 +12387,211 @@ var PartsKit = (() => {
       pins: ["PB5", "PB3", "PB4", "GND", "PB0", "PB1", "PB2", "VCC"]
     });
   }
+  function cd4017() {
+    return chipTemplate({
+      label: "CD4017",
+      pins: ["Q5", "Q1", "Q0", "Q2", "Q6", "Q7", "Q3", "VSS", "Q8", "Q4", "Q9", "CO", "INH", "CLK", "RST", "VDD"]
+    });
+  }
+  function cd4011() {
+    return chipTemplate({
+      label: "CD4011",
+      pins: ["1A", "1B", "1Y", "2Y", "2A", "2B", "VSS", "3A", "3B", "3Y", "4Y", "4A", "4B", "VDD"]
+    });
+  }
+  function cd4013() {
+    return chipTemplate({
+      label: "CD4013",
+      pins: ["Q1", "Q1_N", "CLK1", "R1", "D1", "S1", "VSS", "S2", "D2", "R2", "CLK2", "Q2_N", "Q2", "VDD"]
+    });
+  }
+  function cd4511() {
+    return chipTemplate({
+      label: "CD4511",
+      pins: [
+        "B",
+        "C",
+        "LT",
+        "BI",
+        "LE",
+        "D",
+        "A",
+        "VSS",
+        "SEG_E",
+        "SEG_D",
+        "SEG_C",
+        "SEG_B",
+        "SEG_A",
+        "SEG_G",
+        "SEG_F",
+        "VDD"
+      ],
+      labels: ["B", "C", "LT", "BI", "LE", "D", "A", "VSS", "e", "d", "c", "b", "a", "g", "f", "VDD"]
+    });
+  }
+  function hc00() {
+    return chipTemplate({ label: "74HC00", pins: HC_QUAD_PINS });
+  }
+  function hc02() {
+    return chipTemplate({
+      label: "74HC02",
+      pins: ["1Y", "1A", "1B", "2Y", "2A", "2B", "GND", "3A", "3B", "3Y", "4A", "4B", "4Y", "VCC"]
+    });
+  }
+  function hc04() {
+    return chipTemplate({ label: "74HC04", pins: HC_HEX_PINS });
+  }
+  function hc08() {
+    return chipTemplate({ label: "74HC08", pins: HC_QUAD_PINS });
+  }
+  function hc14() {
+    return chipTemplate({ label: "74HC14", pins: HC_HEX_PINS });
+  }
+  function hc32() {
+    return chipTemplate({ label: "74HC32", pins: HC_QUAD_PINS });
+  }
+  function hc86() {
+    return chipTemplate({ label: "74HC86", pins: HC_QUAD_PINS });
+  }
+  function hc283() {
+    return chipTemplate({
+      label: "74HC283",
+      pins: ["S2", "B2", "A2", "S1", "A1", "B1", "CIN", "GND", "COUT", "S4", "B4", "A4", "S3", "A3", "B3", "VCC"]
+    });
+  }
+  function hc161() {
+    return chipTemplate({
+      label: "74HC161",
+      activeLow: ["MR", "PE"],
+      pins: ["MR", "CP", "D0", "D1", "D2", "D3", "CEP", "GND", "PE", "CET", "Q3", "Q2", "Q1", "Q0", "TC", "VCC"]
+    });
+  }
+  function hc173() {
+    return chipTemplate({
+      label: "74HC173",
+      activeLow: ["OE1", "OE2", "E1", "E2"],
+      pins: ["OE1", "OE2", "Q0", "Q1", "Q2", "Q3", "CP", "GND", "E1", "E2", "D3", "D2", "D1", "D0", "MR", "VCC"]
+    });
+  }
+  function hc138() {
+    return chipTemplate({
+      label: "74HC138",
+      activeLow: ["E1", "E2", "Y0", "Y1", "Y2", "Y3", "Y4", "Y5", "Y6", "Y7"],
+      pins: ["A0", "A1", "A2", "E1", "E2", "E3", "Y7", "GND", "Y6", "Y5", "Y4", "Y3", "Y2", "Y1", "Y0", "VCC"]
+    });
+  }
+  function as6c62256() {
+    return chipTemplate({
+      label: "AS6C62256",
+      wide: true,
+      activeLow: ["CE", "OE", "WE"],
+      pins: [
+        "A14",
+        "A12",
+        "A7",
+        "A6",
+        "A5",
+        "A4",
+        "A3",
+        "A2",
+        "A1",
+        "A0",
+        "DQ0",
+        "DQ1",
+        "DQ2",
+        "VSS",
+        "DQ3",
+        "DQ4",
+        "DQ5",
+        "DQ6",
+        "DQ7",
+        "CE",
+        "A10",
+        "OE",
+        "A11",
+        "A9",
+        "A8",
+        "A13",
+        "WE",
+        "VCC"
+      ]
+    });
+  }
+  function hc4051() {
+    return chipTemplate({
+      label: "74HC4051",
+      pins: ["Y4", "Y6", "Z", "Y7", "Y5", "E", "VEE", "GND", "S2", "S1", "S0", "Y3", "Y0", "Y1", "Y2", "VCC"]
+    });
+  }
+  function l293d() {
+    return chipTemplate({
+      label: "L293D",
+      pins: [
+        "EN12",
+        "1A",
+        "1Y",
+        "GND",
+        "GND.2",
+        "2Y",
+        "2A",
+        "VCC2",
+        "EN34",
+        "3A",
+        "3Y",
+        "GND.3",
+        "GND.4",
+        "4Y",
+        "4A",
+        "VCC1"
+      ],
+      labels: [
+        "1,2EN",
+        "1A",
+        "1Y",
+        "GND",
+        "GND",
+        "2Y",
+        "2A",
+        "VCC2",
+        "3,4EN",
+        "3A",
+        "3Y",
+        "GND",
+        "GND",
+        "4Y",
+        "4A",
+        "VCC1"
+      ]
+    });
+  }
+  function dualAnalog(label, negative, positive) {
+    return chipTemplate({
+      label,
+      pins: ["1OUT", "1IN−", "1IN+", negative, "2IN+", "2IN−", "2OUT", positive],
+      roles: {
+        "1OUT": "output",
+        "2OUT": "output",
+        "1IN−": "inverting input",
+        "2IN−": "inverting input",
+        "1IN+": "non-inverting input",
+        "2IN+": "non-inverting input",
+        [negative]: "negative supply",
+        [positive]: "positive supply"
+      }
+    });
+  }
+  function lm358Dip() {
+    return dualAnalog("LM358", "V−", "V+");
+  }
+  function lm393Dip() {
+    return dualAnalog("LM393", "GND", "VCC");
+  }
+  var HC_QUAD_PINS, HC_HEX_PINS;
   var init_chips = __esm({
     "src/chips.js"() {
       init_core();
+      HC_QUAD_PINS = ["1A", "1B", "1Y", "2A", "2B", "2Y", "GND", "3Y", "3A", "3B", "4Y", "4A", "4B", "VCC"];
+      HC_HEX_PINS = ["1A", "1Y", "2A", "2Y", "3A", "3Y", "GND", "4Y", "4A", "5Y", "5A", "6Y", "6A", "VCC"];
     }
   });
 
@@ -11570,7 +12629,7 @@ var PartsKit = (() => {
       rect(x0, tabTop, bw, bodyTop + 2 - tabTop, T.metal, Object.assign({ rx: 0.5 * mm }, edge(T, T["metal-edge"]))) + rect(x0 + 0.8, tabTop + 0.8, bw - 1.6, bodyTop - tabTop - 0.8, sheen("metal"), {
         rx: 0.4 * mm,
         "fill-opacity": 0.7
-      }) + circle(cx, tabTop + 2.8 * mm, 1.8 * mm, T.hole, edge(T, T["metal-edge"], T["stroke-detail"]))
+      }) + bevel(T, x0, tabTop, bw, bodyTop + 2 - tabTop, 1.1, 0.5 * mm) + circle(cx, tabTop + 2.8 * mm, 2.12 * mm, T.lead, edge(T, T["metal-edge"], 0.5)) + circle(cx, tabTop + 2.8 * mm, 1.8 * mm, T.hole, edge(T, T["metal-edge"], T["stroke-detail"]))
     );
     s += tag(
       "body",
@@ -11583,6 +12642,12 @@ var PartsKit = (() => {
       "fill-opacity": r2(T["opacity-heat"] * heat)
     });
     s += bevel(T, x0, bodyTop, bw, bh, 1.4, 0.4 * mm);
+    for (const side of [-1, 1]) {
+      const markX = cx + side * (bw / 2 - 4);
+      s += circle(markX, bodyTop + 4, 1.4, T["plastic-black-edge"], edge(T, T["plastic-grey-edge"], 0.55));
+    }
+    for (const x of [cx - T.pitch, cx, cx + T.pitch])
+      s += line(x - 1, bodyBottom + 0.6, x - 1, bodyBottom + 2 * mm, T.metal, 0.8);
     const size = Math.min(5.6, (bw - 4) / textWidth(Math.max(4, label.length), 1));
     s += text(cx, bodyTop + 0.42 * bh, label, size, T["chip-print"], {
       "dominant-baseline": "middle",
@@ -11631,8 +12696,28 @@ var PartsKit = (() => {
   // src/families/chips.js
   var chips_exports = {};
   __export(chips_exports, {
+    as6c62256: () => as6c62256,
     attiny85: () => attiny85,
+    cd4011: () => cd4011,
+    cd4013: () => cd4013,
+    cd4017: () => cd4017,
+    cd4511: () => cd4511,
+    hc00: () => hc00,
+    hc02: () => hc02,
+    hc04: () => hc04,
+    hc08: () => hc08,
+    hc138: () => hc138,
+    hc14: () => hc14,
+    hc161: () => hc161,
+    hc173: () => hc173,
+    hc283: () => hc283,
+    hc32: () => hc32,
+    hc4051: () => hc4051,
+    hc86: () => hc86,
+    l293d: () => l293d,
     ledDriver595: () => ledDriver595,
+    lm358Dip: () => lm358Dip,
+    lm393Dip: () => lm393Dip,
     ne555Timer: () => ne555Timer,
     shiftRegister165: () => shiftRegister165,
     shiftRegister595: () => shiftRegister595,
@@ -11642,6 +12727,67 @@ var PartsKit = (() => {
     "src/families/chips.js"() {
       init_chips();
       init_discretes();
+      init_chips();
+      init_chips();
+    }
+  });
+
+  // src/snapBattery.js
+  function snapBattery({ frame = "standard", voltage = 9 } = {}) {
+    const rating = Number.isFinite(voltage) ? voltage : 9;
+    const compact = frame !== "standard";
+    const T = tokens(), w = compact ? 48 : 10.4 * T.pitch, h = compact ? 64 : 19 * T.pitch;
+    const cx = w / 2, offset = frame === "legacy" ? 8 : compact ? T.pitch : 2 * T.pitch, top = compact ? 10 : 14, side = compact ? 7 : 1;
+    const caseWidth = w - 2 * side, band = h * 0.4;
+    const pins = [
+      { name: "+", x: cx - offset, y: 0 },
+      { name: "-", x: cx + offset, y: 0 }
+    ];
+    let s = rect(side, top - 2, caseWidth, 8, T.metal, { rx: 1.5, ...edge(T, T["metal-edge"], 0.8) });
+    for (const [i, pin2] of pins.entries()) {
+      const r = (i ? 5 : 3) * (compact ? 1 : 2);
+      s += rect(pin2.x - r, 0.5, 2 * r, top, r > 4 ? T["metal-edge"] : T.metal, {
+        rx: i ? 0.5 : 1.5,
+        ...edge(T, T["metal-edge"], 0.7)
+      });
+      s += rect(pin2.x - r + 0.6, 1.4, 2 * r - 1.2, 1.8, T["plastic-white"], { rx: 0.6 });
+      if (i)
+        s += path(
+          `M${pin2.x - r} 4l${r / 2} -3h${r}l${r / 2} 3 -${r / 2} 4h-${r}z`,
+          T["plastic-grey"],
+          edge(T, T.metal, 1)
+        );
+    }
+    const y = top + 5;
+    s += rect(side, y, caseWidth, h - y - 2, T["plastic-black"], { rx: 2.5, ...edge(T, T["plastic-black-edge"], 0.8) });
+    s += rect(side + 0.4, band, caseWidth - 0.8, h * 0.38, T["pcb-teal"]);
+    s += rect(side + 0.4, band, caseWidth - 0.8, 1, T.metal);
+    s += bevel(T, side, y, caseWidth, h - y - 2, 2.4, 2.5);
+    for (const [i, pin2] of pins.entries()) {
+      const yMark = (band + y) / 2;
+      s += line(pin2.x - 2.6, yMark, pin2.x + 2.6, yMark, T.silk, 1.2);
+      if (!i) s += line(pin2.x, yMark - 2.6, pin2.x, yMark + 2.6, T.silk, 1.2);
+    }
+    s += el(
+      "text",
+      {
+        x: cx,
+        y: h * 0.65,
+        fill: T.silk,
+        "font-family": "ui-sans-serif,sans-serif",
+        "font-size": compact ? 12 : 32,
+        "font-weight": 700,
+        "text-anchor": "middle",
+        ...String(rating).length > 3 && { textLength: compact ? 28 : 86, lengthAdjust: "spacingAndGlyphs" }
+      },
+      `${rating}V`
+    );
+    if (!compact && rating === 9) s += text(cx, h * 0.9, "6LR61", 8, T.metal);
+    return art(w, h, `${rating} V battery`, tag("body", s), pins);
+  }
+  var init_snapBattery = __esm({
+    "src/snapBattery.js"() {
+      init_core();
     }
   });
 
@@ -11650,11 +12796,21 @@ var PartsKit = (() => {
   __export(passives_exports, {
     batteryHolder: () => batteryHolder,
     capacitor: () => capacitor,
-    resistor: () => resistor
+    cartridgeFuse: () => cartridgeFuse,
+    diode: () => diode,
+    inductor: () => inductor,
+    pinHeader: () => pinHeader,
+    resistor: () => resistor,
+    screwTerminal: () => screwTerminal2,
+    snapBattery: () => snapBattery,
+    zenerDiode: () => zenerDiode
   });
   var init_passives2 = __esm({
     "src/families/passives.js"() {
       init_passives();
+      init_axial();
+      init_snapBattery();
+      init_hardware();
     }
   });
 
@@ -11706,7 +12862,8 @@ var PartsKit = (() => {
     const letters = "abcdefghij";
     let s = "";
     const c = breadboardPaint(props.color, T);
-    const font = { "font-family": "ui-sans-serif,sans-serif" };
+    const font = { "font-family": "ui-sans-serif,sans-serif", "font-weight": 600 };
+    const printSize = PIN_LABEL + 1.5;
     for (let i = 0; i < 10; i++) rowY[letters[i]] = (a + i + (i >= 5 ? 2 : 0)) * p;
     const bottom = rails ? rowY.j + 4 * p + p : rowY.j + 2.5 * p;
     const w = (cols - 1) * p + 4 * p;
@@ -11721,36 +12878,43 @@ var PartsKit = (() => {
     const by = (h - bh) / 2;
     s += tag("body", rect(bx, by, bw, bh, c.body, Object.assign({ rx: 3 }, edge(T, c.edge))));
     s += bevel(T, bx, by, bw, bh, 2.6, 3);
-    const holes = function(centres) {
-      return path(
-        centres.map((q) => {
-          return `M${r2(q[0] - 1.5)} ${r2(q[1] - 1.5)}h3v3h-3z`;
-        }).join(""),
-        c.hole
-      );
+    const holes = function(rows) {
+      let openings = "";
+      for (const [left, top, count] of rows)
+        for (let i = 0; i < count; i++) openings += `M${r2(left + i * p - 1.5)} ${r2(top - 1.5)}h3v3h-3z`;
+      const face = (x, y, width, height, stroke, extra) => {
+        const d = rows.map(([left, top, count]) => `M${r2(left + x)} ${r2(top + y)}h${r2((count - 1) * p + width)}`).join("");
+        return path(d, "none", {
+          stroke,
+          "stroke-width": height,
+          "stroke-dasharray": `${width} ${r2(p - width)}`,
+          ...extra
+        });
+      };
+      return face(-2.35, 0, 4.7, 4.7, "#000000", { "stroke-opacity": T["opacity-shade"] }) + face(-2.35, 1.925, 4.7, 0.85, "#ffffff", { "stroke-opacity": T["opacity-light"] }) + face(1.5, -0.425, 0.85, 3.85, "#ffffff", { "stroke-opacity": T["opacity-light"] }) + path(openings, c.hole) + face(-1.45, 0, 2.9, 1.25, T.lead, { "stroke-dasharray": `0.65 1.6 0.65 ${r2(p - 2.9)}` });
     };
-    const strip = function(first) {
-      const q = [];
-      for (let k = 1; k <= cols; k++) for (let r = 0; r < 5; r++) q.push([colX(k), rowY[letters[first + r]]]);
-      return holes(q);
-    };
-    s += rect(
-      bx + 0.6 * p - T["board-inset"],
-      rowY.e + 0.85 * p,
-      bw - 1.2 * p + 2 * T["board-inset"],
-      1.3 * p,
-      "#000000",
-      { rx: 2, "fill-opacity": 0.12 }
-    );
+    const strip = (first) => holes(Array.from({ length: 5 }, (_, i) => [colX(1), rowY[letters[first + i]], cols]));
+    const channelX = bx + 0.6 * p - T["board-inset"];
+    const channelY = rowY.e + 0.85 * p;
+    const channelW = w - 2 * channelX;
+    const channelH = 1.3 * p;
+    s += rect(channelX, channelY, channelW, channelH, "#000000", { rx: 2, "fill-opacity": 0.09 });
+    s += rect(channelX, channelY, channelW, 1.8, "#000000", { rx: 0.8, "fill-opacity": T["opacity-shade"] });
+    s += rect(channelX, channelY + channelH - 1.5, channelW, 1.5, "#ffffff", {
+      rx: 0.7,
+      "fill-opacity": T["opacity-light"]
+    });
     s += strip(0) + strip(5);
     const letterX = rails ? 0.9 * p : bx + 1.2 * mm;
+    let labels = "";
     for (let i = 0; i < 10; i++) {
-      const y = rowY[letters[i]] + 1.4;
-      s += text(letterX, y, letters[i], PIN_LABEL, c.print, font) + text(w - letterX, y, letters[i], PIN_LABEL, c.print, font);
+      const y = rowY[letters[i]] + 1.9;
+      labels += el("text", { x: letterX, y }, letters[i]) + el("text", { x: w - letterX, y }, letters[i]);
     }
     for (let k = 1; k <= cols; k++)
-      if (k === 1 || k % 5 === 0)
-        s += text(colX(k), rowY.a - 0.55 * p, String(k), PIN_LABEL, c.print, font) + text(colX(k), rowY.j + 0.85 * p, String(k), PIN_LABEL, c.print, font);
+      if (k === 1 || k % 5 === 0 || k === cols)
+        labels += el("text", { x: colX(k), y: rowY.a - 0.57 * p }, k) + el("text", { x: colX(k), y: rowY.j + 0.81 * p }, k);
+    s += el("g", { ...font, "font-size": printSize, fill: c.print, "text-anchor": "middle" }, labels);
     if (rails) {
       const railRows = { tp: p, tn: 2 * p, bp: rowY.j + 3 * p, bn: rowY.j + 4 * p };
       const railX = function(n) {
@@ -11773,7 +12937,7 @@ var PartsKit = (() => {
           s += rect(sp[0], lineY - 0.6, sp[1] - sp[0], 1.2, ink, { rx: 0.6, "fill-opacity": 0.9 });
         });
         s += text(x0 - 1.2 * p, lineY + 1.5, plus ? "+" : "-", 5, ink, { "font-weight": 700 }) + text(x1 + 1.2 * p, lineY + 1.5, plus ? "+" : "-", 5, ink, { "font-weight": 700 });
-        for (let n = 1; n <= railHoles; n++) q.push([railX(n), y]);
+        for (let n = 1; n <= railHoles; n += 5) q.push([railX(n), y, 5]);
       });
       s += holes(q);
     }
@@ -11828,9 +12992,14 @@ var PartsKit = (() => {
     const cy = outY;
     const hh = (y1 - y0) / 2;
     const bubble = INVERTED[gate] ? 2.6 : 0;
-    let orFamily = /or$/.test(gate) && gate !== "xor" && gate !== "xnor" ? true : gate === "or" || gate === "nor";
     const exclusive = gate === "xor" || gate === "xnor";
-    orFamily = gate === "or" || gate === "nor" || exclusive;
+    const orFamily = gate === "or" || gate === "nor" || exclusive;
+    const inX = x0 + (exclusive ? 0.5 * p : 0);
+    const tip = x1 - 2 * bubble;
+    const depth = tip - inX;
+    const arcWidth = Math.min(hh, depth * 0.62);
+    const indent = Math.min(hh / 4, depth * 0.2);
+    const back = (x) => `M${r2(x)} ${r2(y0)}Q${r2(x + 2 * indent)} ${r2(cy)} ${r2(x)} ${r2(y1)}`;
     const st = {
       fill: "none",
       stroke: "currentColor",
@@ -11842,25 +13011,24 @@ var PartsKit = (() => {
     let body;
     if (single) body = path(`M${r2(x0)} ${r2(y0)}L${r2(x1 - bubble * 2)} ${r2(cy)}L${r2(x0)} ${r2(y1)}z`, "none", st);
     else if (orFamily) {
-      const inX = x0 + (exclusive ? 0.5 * p : 0);
-      const bodyEnd = x1 - bubble * 2;
+      const shoulder = r2(inX + Math.min(hh * 1.2, depth * 0.72));
       body = path(
-        `M${r2(inX)} ${r2(y0)}Q${r2(inX + hh * 0.5)} ${r2(cy)} ${r2(inX)} ${r2(y1)}Q${r2(inX + hh * 1.2)} ${r2(y1)} ${r2(bodyEnd)} ${r2(cy)}Q${r2(inX + hh * 1.2)} ${r2(y0)} ${r2(inX)} ${r2(y0)}z`,
+        `${back(inX)}Q${shoulder} ${r2(y1)} ${r2(tip)} ${r2(cy)}Q${shoulder} ${r2(y0)} ${r2(inX)} ${r2(y0)}z`,
         "none",
         st
       );
-      if (exclusive) body += path(`M${r2(x0)} ${r2(y0)}Q${r2(x0 + hh * 0.5)} ${r2(cy)} ${r2(x0)} ${r2(y1)}`, "none", st);
+      if (exclusive) body += path(back(x0), "none", st);
     } else
       body = path(
-        `M${r2(x0)} ${r2(y0)}H${r2(x1 - bubble * 2 - hh)}A${r2(hh)} ${r2(hh)} 0 0 1 ${r2(x1 - bubble * 2 - hh)} ${r2(y1)}H${r2(x0)}z`,
+        `M${r2(x0)} ${r2(y0)}H${r2(tip - arcWidth)}A${r2(arcWidth)} ${r2(hh)} 0 0 1 ${r2(tip - arcWidth)} ${r2(y1)}H${r2(x0)}z`,
         "none",
         st
       );
     const pins = [];
     for (let i = 0; i < n; i++) {
       const y = inputY(i);
-      const lx = orFamily ? x0 + (exclusive ? 0.5 * p : 0) + hh * 0.5 * (1 - Math.pow((y - cy) / hh, 2)) : x0;
-      s += line(0, y, Math.max(x0, lx), y, "currentColor", T["stroke-symbol"]);
+      const lx = orFamily ? inX + indent * (1 - ((y - cy) / hh) ** 2) : x0;
+      s += line(0, y, lx, y, "currentColor", T["stroke-symbol"]);
       pins.push({ name: (props.inputNames || [])[i] || (single ? "IN" : String.fromCharCode(65 + i)), x: 0, y });
     }
     s += body;
@@ -12038,26 +13206,86 @@ var PartsKit = (() => {
     }
   });
 
+  // src/analog.js
+  function groundSymbol() {
+    const T = tokens(), p = T.pitch;
+    let s = line(1.5 * p, 0, 1.5 * p, p, "currentColor", T["stroke-symbol"]);
+    for (let i = 0; i < 3; i++) {
+      const r = p * (1 - 0.33 * i);
+      s += line(1.5 * p - r, p + i * 4, 1.5 * p + r, p + i * 4, "currentColor", T["stroke-symbol"]);
+    }
+    return art(3 * p, 2.25 * p, "Ground", s, [{ name: "GND", x: 1.5 * p, y: 0 }]);
+  }
+  function currentSource() {
+    const T = tokens(), p = T.pitch, x = 2 * p, y = 3 * p;
+    let s = line(x, 0, x, 6 * p, "currentColor", T["stroke-symbol"]);
+    s += circle(x, y, 1.5 * p, T.canvas, edge(T, T["canvas-ink"], T["stroke-symbol"]));
+    s += line(x, y + 8, x, y - 4, T["canvas-ink"], 1.8) + path(`M${x} ${y - 10}l4 7h-8Z`, T["canvas-ink"]);
+    s += text(x + 6, 7, "+", 6, "currentColor") + text(x + 6, 6 * p - 2, "−", 6, "currentColor");
+    return art(4 * p, 6 * p, "DC current source", s, [
+      { name: "+", x, y: 0 },
+      { name: "-", x, y: 6 * p }
+    ]);
+  }
+  function amplifier(comparator2) {
+    const T = tokens(), p = T.pitch, c = 3 * p, ink = T["canvas-ink"], sw = T["stroke-symbol"];
+    const names = comparator2 ? ["IN+", "IN−", "VCC", "GND", "OUT"] : ["IN+", "IN−", "V+", "V−", "OUT"];
+    const pins = [
+      [0, 2],
+      [0, 4],
+      [3, 0],
+      [3, 6],
+      [6, 3]
+    ].map(([x, y], i) => ({ name: names[i], x: x * p, y: y * p }));
+    let s = "";
+    for (const pin2 of pins) {
+      const vertical = pin2.x === c;
+      s += line(pin2.x, pin2.y, vertical ? pin2.x : c, vertical ? c : pin2.y, "currentColor", sw);
+    }
+    s += path(`M${p} ${0.6 * p}L${5 * p} ${c}L${p} ${5.4 * p}Z`, T.canvas, {
+      ...edge(T, ink, sw),
+      "stroke-linejoin": "round"
+    });
+    s += text(p + 5, 2 * p + 2, "+", 7, ink) + text(p + 5, 4 * p + 2, "−", 7, ink);
+    s += text(2.45 * p, c + 1.7, comparator2 ? "393" : "358", 5.4, ink, { "font-weight": 600 });
+    s += text(c + 7, 6, comparator2 ? "VCC" : "V+", 4.5, "currentColor") + text(c + 7, 6 * p - 2, comparator2 ? "GND" : "V−", 4.5, "currentColor");
+    return art(6 * p, 6 * p, comparator2 ? "LM393 comparator section" : "LM358 op-amp section", s, pins);
+  }
+  var opAmp, comparator;
+  var init_analog = __esm({
+    "src/analog.js"() {
+      init_core();
+      opAmp = () => amplifier(false);
+      comparator = () => amplifier(true);
+    }
+  });
+
   // src/families/symbols.js
   var symbols_exports = {};
   __export(symbols_exports, {
     clockGenerator: () => clockGenerator,
+    comparator: () => comparator,
+    currentSource: () => currentSource,
     flipFlopSymbol: () => flipFlopSymbol,
     functionGenerator: () => functionGenerator,
+    groundSymbol: () => groundSymbol,
     logicSymbol: () => logicSymbol,
     muxSymbol: () => muxSymbol,
     noteSymbol: () => noteSymbol,
+    opAmp: () => opAmp,
     supplySymbol: () => supplySymbol
   });
   var init_symbols2 = __esm({
     "src/families/symbols.js"() {
       init_symbols();
+      init_analog();
     }
   });
 
   // bundle-entry.js
   var bundle_entry_exports = {};
   __export(bundle_entry_exports, {
+    BATTERY_HOLDERS: () => BATTERY_HOLDERS,
     BREADBOARD_COLORS: () => BREADBOARD_COLORS,
     CATALOG: () => CATALOG,
     FAMILIES: () => FAMILIES,
@@ -12067,9 +13295,11 @@ var PartsKit = (() => {
     KEYPAD_KEYS: () => KEYPAD_KEYS,
     LED_STRIP_MAX_PIXELS: () => LED_STRIP_MAX_PIXELS,
     PITCH: () => PITCH,
+    a4988Carrier: () => a4988Carrier,
     acs712Module: () => acs712Module,
     ams1117Module: () => ams1117Module,
     angleBetween: () => angleBetween,
+    as6c62256: () => as6c62256,
     attiny85: () => attiny85,
     batteryHolder: () => batteryHolder,
     bevel: () => bevel,
@@ -12086,12 +13316,19 @@ var PartsKit = (() => {
     capTop: () => capTop,
     capacitiveSoilSensor: () => capacitiveSoilSensor,
     capacitor: () => capacitor,
+    cartridgeFuse: () => cartridgeFuse,
+    cd4011: () => cd4011,
+    cd4013: () => cd4013,
+    cd4017: () => cd4017,
+    cd4511: () => cd4511,
     characterLcd: () => characterLcd,
     check: () => check,
     checkOptions: () => checkOptions,
     chipTemplate: () => chipTemplate,
     clockGenerator: () => clockGenerator,
+    comparator: () => comparator,
     comparatorBoardTemplate: () => comparatorBoardTemplate,
+    currentSource: () => currentSource,
     dcMotor: () => dcMotor,
     definePartElement: () => definePartElement,
     detentsTurned: () => detentsTurned,
@@ -12102,6 +13339,7 @@ var PartsKit = (() => {
     dialGeometry: () => dialGeometry,
     dialTravel: () => dialTravel,
     digitalTemperatureSensor: () => digitalTemperatureSensor,
+    diode: () => diode,
     dipLeverIndex: () => dipLeverIndex,
     dipSwitch: () => dipSwitch,
     drawPart: () => drawPart,
@@ -12131,12 +13369,27 @@ var PartsKit = (() => {
     gasModuleTemplate: () => gasModuleTemplate,
     gasSensor: () => gasSensor,
     gearedStepper: () => gearedStepper,
+    groundSymbol: () => groundSymbol,
     hallSensor: () => hallSensor,
+    hc00: () => hc00,
+    hc02: () => hc02,
+    hc04: () => hc04,
+    hc08: () => hc08,
+    hc138: () => hc138,
+    hc14: () => hc14,
+    hc161: () => hc161,
+    hc173: () => hc173,
+    hc283: () => hc283,
+    hc32: () => hc32,
+    hc4051: () => hc4051,
+    hc86: () => hc86,
     header: () => header,
     hookRect: () => hookRect,
     hx711Board: () => hx711Board,
     ili9341TouchDisplay: () => ili9341TouchDisplay,
+    imageArtwork: () => imageArtwork,
     indicator: () => indicator,
+    inductor: () => inductor,
     irReceiver: () => irReceiver,
     irRemote: () => irRemote,
     joystick: () => joystick,
@@ -12147,6 +13400,7 @@ var PartsKit = (() => {
     keypadKeyOf: () => keypadKeyOf,
     knobPosition: () => knobPosition,
     knockSensor: () => knockSensor,
+    l293d: () => l293d,
     l298nModule: () => l298nModule,
     lcdLattice: () => lcdLattice,
     leadCable: () => leadCable,
@@ -12161,7 +13415,9 @@ var PartsKit = (() => {
     lightSensor: () => lightSensor,
     lineTracker: () => lineTracker,
     linearHallSensor: () => linearHallSensor,
+    lm358Dip: () => lm358Dip,
     lm35Sensor: () => lm35Sensor,
+    lm393Dip: () => lm393Dip,
     loadPart: () => loadPart,
     logicAnalyzer: () => logicAnalyzer,
     logicSymbol: () => logicSymbol,
@@ -12198,14 +13454,20 @@ var PartsKit = (() => {
     obstacleSensor: () => obstacleSensor,
     oledBreakout: () => oledBreakout,
     oledSquare: () => oledSquare,
+    opAmp: () => opAmp,
     optionApplies: () => optionApplies,
     optionsFromAttributes: () => optionsFromAttributes,
+    panelButton: () => panelButton,
+    panelPotentiometer: () => panelPotentiometer,
     partPins: () => partPins,
     patchSvg: () => patchSvg,
     photoInterrupter: () => photoInterrupter,
+    photoresistor: () => photoresistor,
     picoBoardTemplate: () => picoBoardTemplate,
     picoClassBoard: () => picoClassBoard,
     pin: () => pin,
+    pinHeader: () => pinHeader,
+    pinSignal: () => pinSignal,
     pinsOnPitch: () => pinsOnPitch,
     pirModule: () => pirModule,
     potentiometer: () => potentiometer,
@@ -12227,6 +13489,7 @@ var PartsKit = (() => {
     rotateArtwork: () => rotateArtwork,
     rtcModule: () => rtcModule,
     scopeIds: () => scopeIds,
+    screwTerminal: () => screwTerminal2,
     searchParts: () => searchParts,
     sensorModuleTemplate: () => sensorModuleTemplate,
     servo: () => servo,
@@ -12242,6 +13505,7 @@ var PartsKit = (() => {
     slideSwitch: () => slideSwitch,
     sliderKeyStep: () => sliderKeyStep,
     smallSensorBoardTemplate: () => smallSensorBoardTemplate,
+    snapBattery: () => snapBattery,
     soilMoistureSensor: () => soilMoistureSensor,
     solenoid: () => solenoid,
     soundSensor: () => soundSensor,
@@ -12254,11 +13518,13 @@ var PartsKit = (() => {
     syncSvg: () => syncSvg,
     testLead: () => testLead,
     tftModule: () => tftModule,
+    thermistor: () => thermistor,
     tiltSwitch: () => tiltSwitch,
     tm1637Module: () => tm1637Module,
     tmp36Sensor: () => tmp36Sensor,
     to92Template: () => to92Template,
     toDataUrl: () => toDataUrl,
+    toggleSwitch: () => toggleSwitch,
     tokenMode: () => tokenMode,
     tokens: () => tokens,
     touchSensor: () => touchSensor,
@@ -12276,7 +13542,8 @@ var PartsKit = (() => {
     waterLevelSensor: () => waterLevelSensor,
     waterPump: () => waterPump,
     wire: () => wire,
-    withTokenMode: () => withTokenMode
+    withTokenMode: () => withTokenMode,
+    zenerDiode: () => zenerDiode
   });
 
   // src/index.js
@@ -12292,6 +13559,7 @@ var PartsKit = (() => {
   init_symbols2();
 
   // src/options.js
+  init_batteries();
   init_tokens();
   init_breadboardColors();
   var cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -12320,7 +13588,13 @@ var PartsKit = (() => {
     choices: [choice("dip", "DIP"), choice("soic", "SOIC"), choice("tssop", "TSSOP")],
     default: def
   });
-  var pixels = (length, label = "Pixel colours") => state({ type: "list", label, items: { type: "pixel", choices: PIXEL_CHOICES }, length });
+  var pixels = (length, label = "Pixel colours") => state({
+    type: "list",
+    label,
+    items: { type: "pixel", choices: PIXEL_CHOICES },
+    length,
+    example: Array.from({ length }, (_, i) => i % 2 ? null : PIXEL_CHOICES[(i / 2 + Math.floor(i / 8)) % 4].value)
+  });
   var lamps2 = (fields, lit2 = []) => {
     const out = {};
     for (const [k, label] of Object.entries(fields))
@@ -12364,6 +13638,7 @@ var PartsKit = (() => {
     ["7", "8", "9", "C"],
     ["*", "0", "#", "D"]
   ];
+  var BATTERY_CHOICES = Object.entries(BATTERY_HOLDERS).map(([id, pack]) => choice(id, pack.label));
   var REMOTE_KEYS = [
     ["power", "Power"],
     ["vol-up", "Vol +"],
@@ -12527,6 +13802,48 @@ var PartsKit = (() => {
     digitalTemperatureSensor: SENSOR_BOARD("red"),
     photoInterrupter: { finish: finish2("black") },
     knockSensor: { finish: finish2("black") },
+    lm393Dip: {},
+    lm358Dip: {},
+    screwTerminal: {
+      ways: {
+        type: "integer",
+        label: "Positions",
+        min: 2,
+        max: 8,
+        step: 1,
+        default: 2,
+        examples: [choice(3, "3 ways"), choice(6, "6 ways")]
+      }
+    },
+    pinHeader: {
+      ways: {
+        type: "integer",
+        label: "Positions",
+        min: 2,
+        max: 20,
+        step: 1,
+        default: 4,
+        examples: [choice(8, "8 pins")]
+      }
+    },
+    toggleSwitch: {
+      contact: state({
+        type: "enum",
+        label: "Common joins",
+        choices: [choice(1, "Pin 1"), choice(3, "Pin 3")],
+        default: 1,
+        examples: [choice(3, "Pin 3")]
+      })
+    },
+    panelButton: {
+      pressed: state(bool("Pressed")),
+      cap: { type: "color", label: "Cap", choices: LENS_CHOICES, default: "red" }
+    },
+    panelPotentiometer: {
+      position: state(
+        unit2("Position", { step: 0.01, default: 0.5, examples: [choice(0, "Minimum"), choice(1, "Maximum")] })
+      )
+    },
     // Inputs.
     pushbutton: {
       pressed: state(bool("Pressed")),
@@ -12576,6 +13893,10 @@ var PartsKit = (() => {
         type: "enum",
         label: "Key held",
         choices: [choice("", "None"), ...REMOTE_KEYS.map(([k, label]) => choice(k, label))],
+        examples: REMOTE_KEYS.filter(([key]) => ["power", "play", "5"].includes(key)).map(([value, label]) => ({
+          value,
+          label
+        })),
         default: ""
       })
     },
@@ -12585,6 +13906,7 @@ var PartsKit = (() => {
     },
     // Outputs.
     led: {
+      failed: state(bool("Burned out", { examples: [{ label: "Burned out", value: true }] })),
       color: lens2("red"),
       on: state(bool("Lit")),
       brightness: state(unit2("Brightness", { default: 1, when: { on: true } })),
@@ -12627,7 +13949,7 @@ var PartsKit = (() => {
     },
     servo: { angle: state({ type: "number", label: "Angle", min: -90, max: 90, step: 1, unit: "°", default: 0 }) },
     stepper: {
-      angle: state({ type: "number", label: "Angle", min: 0, max: 360, step: 1.8, unit: "°", default: 0 }),
+      angle: state({ type: "number", label: "Angle", min: 0, max: 360, step: 1.8, unit: "°", default: 0, example: 90 }),
       angle2: state({
         type: "number",
         label: "Outer angle",
@@ -12651,7 +13973,7 @@ var PartsKit = (() => {
       position: state(unit2("Plunger travel", { step: 0.05, default: 0 }))
     },
     gearedStepper: {
-      angle: state({ type: "number", label: "Angle", min: 0, max: 360, step: 1, unit: "°", default: 0 }),
+      angle: state({ type: "number", label: "Angle", min: 0, max: 360, step: 1, unit: "°", default: 0, example: 90 }),
       pointer: bool("Shaft pointer")
     },
     lightBulb: {
@@ -12789,6 +14111,46 @@ var PartsKit = (() => {
         when: { status: ["ok", "near", "over"] }
       })
     },
+    // Fixed packages and analog parts.
+    diode: {},
+    zenerDiode: {},
+    inductor: {},
+    cartridgeFuse: { blown: state(bool("Blown", { examples: [{ label: "Open", value: true }] })) },
+    snapBattery: {
+      voltage: {
+        type: "number",
+        label: "Voltage",
+        unit: "V",
+        step: 0.1,
+        default: 9,
+        examples: [choice(8.4, "8.4 volts")]
+      }
+    },
+    photoresistor: {},
+    thermistor: {},
+    groundSymbol: {},
+    currentSource: {},
+    opAmp: {},
+    comparator: {},
+    a4988Carrier: {},
+    cd4017: {},
+    cd4011: {},
+    cd4013: {},
+    cd4511: {},
+    hc00: {},
+    hc02: {},
+    hc04: {},
+    hc08: {},
+    hc14: {},
+    hc32: {},
+    hc86: {},
+    hc283: {},
+    hc161: {},
+    hc173: {},
+    hc138: {},
+    as6c62256: {},
+    hc4051: {},
+    l293d: {},
     // Chips.
     ne555Timer: { package: pkg("dip") },
     shiftRegister595: { package: pkg("dip") },
@@ -12808,6 +14170,21 @@ var PartsKit = (() => {
     },
     // Passives.
     resistor: {
+      watts: {
+        type: "enum",
+        label: "Power rating",
+        choices: [choice(0.125, "⅛ W"), choice(0.25, "¼ W"), choice(0.5, "½ W")],
+        default: 0.25,
+        examples: [choice(0.125, "Eighth watt"), choice(0.5, "Half watt")]
+      },
+      film: {
+        type: "enum",
+        label: "Construction",
+        choices: [choice("carbon", "Carbon film"), choice("metal", "Metal film")],
+        default: "carbon",
+        examples: [choice("metal", "Metal film")]
+      },
+      failed: state(bool("Burned out", { examples: [{ label: "Burned out", value: true }] })),
       ohms: {
         type: "number",
         label: "Resistance",
@@ -12815,31 +14192,52 @@ var PartsKit = (() => {
         step: 1,
         unit: "Ω",
         default: 1e3,
-        examples: [220, 1e3, 1e4, 1e5].map((v) => ({ label: `${v >= 1e3 ? `${v / 1e3} k` : `${v} `}Ω`, value: v }))
+        examples: [0, 220, 1e3, 1e4, 1e5].map((v) => ({
+          label: `${v >= 1e3 ? `${v / 1e3} k` : `${v} `}Ω`,
+          value: v
+        }))
       },
       tolerance: { type: "enum", label: "Tolerance", choices: [choice(5, "5%"), choice(10, "10%")], default: 5 },
       span: { type: "integer", label: "Lead spacing", min: 3, max: 12, step: 1, unit: "pitches", default: 4 },
       live: state({
         type: "object",
         label: "Live layer",
-        fields: { flow: flow2, heat: unit2("Heat"), probe: probe2(["1", "2"]) }
+        fields: { flow: flow2, heat: unit2("Heat"), probe: probe2(["1", "2"]) },
+        examples: [{ label: "Warm", value: { flow: true, heat: 0.6 } }]
       })
     },
     batteryHolder: {
+      voltage: {
+        type: "number",
+        label: "Open-circuit voltage",
+        unit: "V",
+        step: 0.1,
+        examples: [{ label: "Custom 5 V", value: 5 }]
+      },
       cells: {
         type: "enum",
         label: "Cells",
-        choices: [
-          choice("2xAA", "2 × AA"),
-          choice("4xAA", "4 × AA"),
-          choice("6xAA", "6 × AA"),
-          choice("2x18650", "2 × 18650"),
-          choice("CR2032", "CR2032")
-        ],
+        choices: BATTERY_CHOICES,
+        examples: BATTERY_CHOICES.filter((cell) => cell.value !== "4xAA"),
         default: "4xAA"
       }
     },
     capacitor: {
+      diameter: {
+        type: "enum",
+        label: "Case diameter",
+        choices: [choice(5, "5 mm"), choice(8, "8 mm")],
+        default: 5,
+        when: { kind: "electrolytic" },
+        examples: [choice(8, "8 mm case")]
+      },
+      marking: {
+        type: "text",
+        label: "Marking",
+        maxLength: 6,
+        when: { kind: ["electrolytic", "film", "tantalum"] },
+        examples: [choice("4µ7", "4.7 µF")]
+      },
       code: {
         type: "text",
         label: "Value code",
@@ -12876,6 +14274,10 @@ var PartsKit = (() => {
         max: 8,
         step: 1,
         default: 2,
+        examples: [
+          { label: "4", value: 4 },
+          { label: "8", value: 8 }
+        ],
         when: { gate: ["and", "nand", "or", "nor", "xor", "xnor"] }
       }
     },
@@ -13010,6 +14412,8 @@ var PartsKit = (() => {
       { variant: "five-pin" },
       ["BMP180", "barometer"]
     ],
+    ["photoresistor", "Photoresistor", "sensor", "photoresistor", null, []],
+    ["thermistor", "Thermistor", "sensor", "thermistor", null, []],
     ["light-sensor", "Light sensor", "sensor", "lightSensor", null, ["LDR", "photoresistor"]],
     ["flame-sensor", "Flame sensor", "sensor", "flameSensor", null, ["infrared"]],
     ["sound-sensor", "Sound sensor", "sensor", "soundSensor", null, ["microphone", "KY-037", "KY-038"]],
@@ -13077,6 +14481,9 @@ var PartsKit = (() => {
     ],
     ["photo-interrupter", "Photo interrupter", "sensor", "photoInterrupter", null, ["KY-010", "slotted optocoupler"]],
     ["knock-sensor", "Knock sensor", "sensor", "knockSensor", null, ["KY-031", "shock", "spring"]],
+    ["panel-pushbutton", "Panel pushbutton", "input", "panelButton", null, ["momentary", "normally open"]],
+    ["panel-potentiometer", "Panel potentiometer", "input", "panelPotentiometer", null, ["rotary knob"]],
+    ["toggle-switch", "Toggle switch", "input", "toggleSwitch", null, ["SPDT"]],
     ["pushbutton", "Pushbutton", "input", "pushbutton", { size: 12 }, ["button", "tactile switch"]],
     ["pushbutton-6-mm", "Pushbutton, 6 mm", "input", "pushbutton", { size: 6 }, ["button", "tactile switch"]],
     ["potentiometer", "Potentiometer", "input", "potentiometer", null, ["knob", "pot"]],
@@ -13192,6 +14599,27 @@ var PartsKit = (() => {
       null,
       ["CD74HC4067", "74HC4067", "mux", "breakout"]
     ],
+    ["a4988-stepper-driver", "A4988 stepper driver", "module", "a4988Carrier", null, []],
+    ["dual-op-amp-lm358", "Dual op-amp LM358", "chip", "lm358Dip", null, ["LM358", "DIP-8"]],
+    ["dual-comparator-lm393", "Dual comparator LM393", "chip", "lm393Dip", null, ["LM393", "DIP-8"]],
+    ["decade-counter-cd4017", "Decade counter CD4017", "chip", "cd4017", null, []],
+    ["quad-nand-cd4011", "Quad NAND CD4011", "chip", "cd4011", null, []],
+    ["dual-d-flip-flop-cd4013", "Dual D flip-flop CD4013", "chip", "cd4013", null, []],
+    ["bcd-display-driver-cd4511", "BCD display driver CD4511", "chip", "cd4511", null, []],
+    ["quad-nand-74hc00", "Quad NAND 74HC00", "chip", "hc00", null, []],
+    ["quad-nor-74hc02", "Quad NOR 74HC02", "chip", "hc02", null, []],
+    ["hex-inverter-74hc04", "Hex inverter 74HC04", "chip", "hc04", null, []],
+    ["quad-and-74hc08", "Quad AND 74HC08", "chip", "hc08", null, []],
+    ["schmitt-inverter-74hc14", "Schmitt inverter 74HC14", "chip", "hc14", null, []],
+    ["quad-or-74hc32", "Quad OR 74HC32", "chip", "hc32", null, []],
+    ["quad-xor-74hc86", "Quad XOR 74HC86", "chip", "hc86", null, []],
+    ["four-bit-adder-74hc283", "Four-bit adder 74HC283", "chip", "hc283", null, []],
+    ["binary-counter-74hc161", "Binary counter 74HC161", "chip", "hc161", null, []],
+    ["four-bit-register-74hc173", "Four-bit register 74HC173", "chip", "hc173", null, []],
+    ["decoder-74hc138", "Decoder 74HC138", "chip", "hc138", null, []],
+    ["sram-as6c62256", "SRAM AS6C62256", "chip", "as6c62256", null, []],
+    ["analog-multiplexer-74hc4051", "Analog multiplexer 74HC4051", "chip", "hc4051", null, []],
+    ["motor-driver-l293d", "Motor driver L293D", "chip", "l293d", null, []],
     ["ne555-timer", "NE555 timer", "chip", "ne555Timer", null, ["555"]],
     ["shift-register-74hc595", "Shift register, 74HC595", "chip", "shiftRegister595", null, ["SIPO"]],
     ["shift-register-74hc165", "Shift register, 74HC165", "chip", "shiftRegister165", null, ["PISO"]],
@@ -13214,9 +14642,18 @@ var PartsKit = (() => {
       { package: "to-220", label: "L7805CV", pins: ["IN", "GND", "OUT"] },
       ["7805", "LM7805", "L7805", "5V regulator"]
     ],
+    ["film-capacitor", "Film capacitor", "passive", "capacitor", { kind: "film" }, ["box capacitor"]],
+    ["tantalum-capacitor", "Tantalum capacitor", "passive", "capacitor", { kind: "tantalum" }, ["bead capacitor"]],
+    ["screw-terminal-block", "Screw terminal block", "passive", "screwTerminal", null, ["connector", "5.08 mm"]],
+    ["pin-header", "Pin header", "passive", "pinHeader", null, ["connector", "2.54 mm"]],
     ["resistor", "Resistor", "passive", "resistor", null, ["ohm"]],
     ["battery-holder", "Battery holder", "passive", "batteryHolder", null, ["battery", "AA", "18650", "CR2032"]],
     ["electrolytic-capacitor", "Electrolytic capacitor", "passive", "capacitor", { kind: "electrolytic" }, ["capacitor"]],
+    ["silicon-diode", "Silicon diode", "passive", "diode", null, []],
+    ["zener-diode", "Zener diode", "passive", "zenerDiode", null, []],
+    ["wire-wound-inductor", "Wire-wound inductor", "passive", "inductor", null, []],
+    ["cartridge-fuse", "Cartridge fuse", "passive", "cartridgeFuse", null, []],
+    ["snap-battery-9-v", "Snap battery, 9 V", "passive", "snapBattery", null, []],
     ["ceramic-capacitor", "Ceramic capacitor", "passive", "capacitor", { kind: "ceramic" }, ["capacitor", "MLCC"]],
     ["mini-breadboard", "Mini breadboard", "breadboard", "breadboard", { variant: "breadboard-mini" }, ["170 points"]],
     ["half-breadboard", "Half breadboard", "breadboard", "breadboard", { variant: "breadboard-half" }, ["400 points"]],
@@ -13248,6 +14685,10 @@ var PartsKit = (() => {
       null,
       ["signal generator", "AC source", "sine wave", "oscillator"]
     ],
+    ["ground", "Ground", "symbol", "groundSymbol", null, []],
+    ["dc-current-source", "DC current source", "symbol", "currentSource", null, []],
+    ["lm358-op-amp-section", "LM358 op-amp section", "symbol", "opAmp", null, []],
+    ["lm393-comparator-section", "LM393 comparator section", "symbol", "comparator", null, []],
     ["supply", "Supply", "symbol", "supplySymbol", null, ["VCC", "power"]]
   ];
   function optionApplies(spec, values) {
@@ -13473,7 +14914,9 @@ var PartsKit = (() => {
       found = Object.freeze({
         width: art2.width,
         height: art2.height,
-        pins: Object.freeze(art2.pins.map((p) => Object.freeze({ ...p })))
+        pins: Object.freeze(
+          art2.pins.map((p) => Object.freeze({ ...p, ...p.aliases && { aliases: Object.freeze([...p.aliases]) } }))
+        )
       });
       if (PINS.size >= 500) PINS.delete(PINS.keys().next().value);
       PINS.set(key, found);
@@ -13500,6 +14943,7 @@ var PartsKit = (() => {
     const transform = t === 1 ? `translate(${h} 0) rotate(90)` : t === 2 ? `translate(${w} ${h}) rotate(180)` : `translate(0 ${w}) rotate(-90)`;
     const turn2 = (p) => t === 1 ? { ...p, x: r2(h - p.y), y: r2(p.x) } : t === 2 ? { ...p, x: r2(w - p.x), y: r2(h - p.y) } : { ...p, x: r2(p.y), y: r2(w - p.x) };
     return {
+      ...art2.imagePadding && { imagePadding: art2.imagePadding.map((_, i, p) => p[(i + 4 - t) % 4]) },
       width: W,
       height: H,
       svg: `${sized(open, W, H)}<g transform="${transform}">${inner}</g></svg>`,
@@ -13513,6 +14957,7 @@ var PartsKit = (() => {
     const across = axis === "horizontal";
     const transform = across ? `translate(${w} 0) scale(-1 1)` : `translate(0 ${h}) scale(1 -1)`;
     return {
+      ...art2.imagePadding && { imagePadding: art2.imagePadding.map((_, i, p) => p[(across ? 4 - i : 6 - i) % 4]) },
       width: w,
       height: h,
       svg: `${open}<g transform="${transform}">${inner}</g></svg>`,
@@ -13526,7 +14971,21 @@ var PartsKit = (() => {
       svg: art2.svg.replace(/\sid="([^"]+)"/g, ` id="${pre}$1"`).replace(/url\(#([^)]+)\)/g, `url(#${pre}$1)`).replace(/href="#([^"]+)"/g, `href="#${pre}$1"`)
     };
   }
+  function imageArtwork(art2) {
+    if (!art2.imagePadding) return art2;
+    const [top, right, bottom, left] = art2.imagePadding;
+    const width = r2(art2.width + left + right);
+    const height = r2(art2.height + top + bottom);
+    const { open, inner } = parts(art2);
+    return {
+      width,
+      height,
+      svg: `${sized(open, width, height)}<g transform="translate(${left} ${top})">${inner}</g></svg>`,
+      pins: art2.pins.map((pin2) => ({ ...pin2, x: r2(pin2.x + left), y: r2(pin2.y + top) }))
+    };
+  }
   function toDataUrl(art2, props) {
+    art2 = imageArtwork(art2);
     const ink = props && props.ink || FALLBACK["canvas-ink"];
     const { open } = parts(art2);
     const root = /\scolor="[^"]*"/.test(open) ? open.replace(/\scolor="[^"]*"/, ` color="${ink}"`) : open.replace("<svg", `<svg color="${ink}"`);
@@ -13622,6 +15081,8 @@ var PartsKit = (() => {
   }
 
   // src/index.js
+  init_terminals();
+  init_batteries();
   init_core();
   init_breadboardColors();
   init_pixels();
@@ -14034,10 +15495,8 @@ var PartsKit = (() => {
     box.style.setProperty("--pk-scale", String(s));
     if (a.pins && a.pins.length) {
       const f = a.pins[0];
-      const m = function(v) {
-        return (v % T.pitch + T.pitch) % T.pitch;
-      };
-      box.style.backgroundPosition = `${r2(m(f.x) * s - 1)}px ${r2(m(f.y) * s - 1)}px`;
+      const offset = (v) => r2((v % T.pitch - T.pitch / 2) * s);
+      box.style.backgroundPosition = `${offset(f.x)}px ${offset(f.y)}px`;
     }
     box.innerHTML = a.svg;
     if (props.pins && a.pins) {
@@ -14532,6 +15991,9 @@ var PartsKit = (() => {
       }
     }
   };
+  CONTROLS.panelButton = CONTROLS.pushbutton;
+  CONTROLS.panelPotentiometer = CONTROLS.potentiometer;
+  CONTROLS.toggleSwitch = CONTROLS.slideSwitch;
   function keypadToken(element) {
     var _a, _b;
     return { key: (_b = (_a = element.querySelector("text")) == null ? void 0 : _a.textContent) != null ? _b : "", hook: element.getAttribute("data-hook") };

@@ -15,3 +15,5 @@ Each board below was drawn from a photograph of the real part and has its own ge
 - `rtcModule`: the Open-Smart blue 38 × 22 mm clock, the CR1220 cell in its gilded holder, the crystal can, the DS1307 in SOIC-8, the 472 array, the catalog's five pins down the right edge.
 - Pin names are the data sheet's, in the order printed on the real board; labels of four characters or more stand on end. Every board carries the mark where it has room.
 - The small boards sold with a right-angle header (the DHT11 module, the HC-SR04, the MQ module) are drawn with it: the black spacer at the board's edge and the pins standing past it, the pins at their tips.
+- On chip breakouts the frame ends above the header labels. Use `ic: "optical"` for the [MAX30102](https://www.analog.com/en/products/MAX30102.html) package with separate emitter and receiver windows.
+- Use `ic: "tof"` for the VL53L0X. Its two apertures sit in a 4.4 × 2.4 mm housing.

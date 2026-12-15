@@ -198,6 +198,8 @@ export function characterLcd(props) {
   });
   const gx = bezelX + (bezelW - glassW) / 2;
   const gy = bezelY + (bezelH - glassH) / 2;
+  s += bevel(T, bezelX, bezelY, bezelW, bezelH, 2.2, T['radius-bezel']);
+  s += glassRim(T, gx, gy, glassW, glassH);
   s += rect(gx, gy, glassW, glassH, blue ? T['lcd-blue'] : T['lcd-green'], { 'data-hook': 'glass', rx: 0.8 });
   s += rect(gx, gy, glassW, glassH, 'none', {
     rx: 0.8,
@@ -205,6 +207,11 @@ export function characterLcd(props) {
     'stroke-width': 0.6,
     'stroke-opacity': 0.25,
   });
+  s += rect(gx + 0.4, gy + 0.4, glassW - 0.8, glassH - 0.8, sheen('lens'), {
+    'fill-opacity': 0.24,
+    'pointer-events': 'none',
+  });
+  s += rect(gx + 0.4, gy + 0.4, glassW - 0.8, 1.6, '#000000', { 'fill-opacity': 0.18, 'pointer-events': 'none' });
   const ink = blue ? T['lcd-ink-light'] : T['lcd-ink'];
   const ox = gx + M.marginX * mmL;
   const oy = gy + M.marginY * mmL;
@@ -334,6 +341,7 @@ export function sevenSegment(props) {
     'stroke-width': 0.5,
     'stroke-opacity': 0.1,
   });
+  s += bevel(T, T['board-inset'], 1.4 * p + dy, w - 2 * T['board-inset'], 5.5 * p, 1.15, 1.2);
   // A lit segment lays its colour over the unlit one, shaded when dim and burning white down its middle as it brightens
   // (shine), so a dimly driven segment still shows and each level reads apart.
   const clamp = function (v) {
@@ -362,7 +370,7 @@ export function sevenSegment(props) {
     const bw = horizontal ? len : t;
     const bh = horizontal ? t : len;
     return (
-      rect(bx, by, bw, bh, off, { rx: t / 2 }) +
+      rect(bx, by, bw, bh, off, { rx: t / 2, ...edge(T, T['plastic-black-edge'], 0.55) }) +
       rect(bx, by, bw, bh, color, {
         rx: t / 2,
         'fill-opacity': glow(lv),
@@ -496,11 +504,26 @@ function screenPicture(props, x, y, w, h, ink, colour) {
   return out ? el('g', { 'data-hook': 'picture', 'data-width': px.width, 'data-height': px.height }, out) : '';
 }
 
+// Reflections stay on the edge of the glass, outside the host's pixel area.
+function glassRim(T, x, y, w, h) {
+  return (
+    rect(x - 0.9, y - 0.9, w + 1.8, h + 1.8, T['plastic-black-edge'], {
+      rx: 1.1,
+      ...edge(T, T['plastic-grey-edge'], 0.6),
+    }) + rect(x, y + h + 0.35, w, 0.8, T['metal-edge'], { 'fill-opacity': 0.45 })
+  );
+}
+
 /** A flex tail folding under a board edge: the kapton strip with the panel's black end over it. */
 function flexTab(T, x, y, w, h) {
   return tag(
     'smd',
     rect(x, y, w, h, '#b8792f', Object.assign({ rx: 0.6 }, edge(T, '#8a5a20', T['stroke-fine']))) +
+      rect(x + 1.4, y + 0.45, w - 2.8, h - 0.9, 'none', {
+        stroke: T.brass,
+        'stroke-width': 0.65,
+        'stroke-dasharray': '1 1.2',
+      }) +
       rect(x + 1.0, y, w - 2.0, h * 0.45, T['plastic-black'], { rx: 0.4 }),
   );
 }
@@ -561,6 +584,7 @@ export function oledBreakout(props) {
   const wh = 10.86 * mm;
   const wx = gx + (gw - ww) / 2;
   const wy = gy + 1.4 * mm;
+  s += bevel(T, gx, gy, gw, gh, 1.4, 1) + glassRim(T, wx, wy, ww, wh);
   s += rect(wx, wy, ww, wh, T.glass, { 'data-hook': 'display', 'data-width': 128, 'data-height': 64, rx: 0.5 });
   s += screenPicture(props, wx, wy, ww, wh, T['readout-text']);
   if (props.caption)
@@ -636,6 +660,7 @@ export function oledSquare(props) {
   s += rect(gx + 1.5, gy + 1.5, gw - 3, 0.6 * mm, '#ffffff', { 'fill-opacity': 0.1 });
   const ax = gx + (gw - aw) / 2;
   const ay = gy + 2.0 * mm;
+  s += bevel(T, gx, gy, gw, gh, 1.4, 1) + glassRim(T, ax, ay, aw, ah);
   s += rect(ax, ay, aw, ah, T.glass, { 'data-hook': 'display', 'data-width': cols, 'data-height': rows });
   s += screenPicture(props, ax, ay, aw, ah, T['readout-text']);
   if (props.caption)
@@ -739,6 +764,7 @@ export function tftModule(props) {
   const wh = G.wh * mm;
   const wx = G.wx * mm;
   const wy = G.wy * mm;
+  s += bevel(T, gx, gy, gw, gh, 1.6, 1) + glassRim(T, wx, wy, ww, wh);
   s += rect(wx, wy, ww, wh, T.glass, { 'data-hook': 'display', 'data-width': 240, 'data-height': 320, rx: 0.5 });
   s += rect(gx + 2, gy + gh - 5.6 * mm, gw - 4, 4.2 * mm, T['plastic-black'], { rx: 0.6 });
   s += rect(gx + 2, gy + 1.5, gw - 4, 0.8 * mm, '#ffffff', { 'fill-opacity': 0.1 });
@@ -855,6 +881,7 @@ export function nokiaModule(props) {
     '#c9d3bd',
     Object.assign({ 'data-hook': 'glass', rx: 0.8 }, edge(T, '#8d9a85', T['stroke-fine'])),
   );
+  s += bevel(T, gx, gy, gw, gh, 1.6, 0.8);
   s += rect(gx + 1.2 * mm, gy + gh - 5.0 * mm, gw - 2.4 * mm, 3.4 * mm, '#2a2f33', { rx: 0.6, 'fill-opacity': 0.55 });
   const dw = 30 * mm;
   const dh = 20 * mm;
@@ -916,6 +943,7 @@ export function epaperModule(props) {
   s +=
     rect(px + M(0.4), py + M(0.4), M(3.4), ph - M(0.8), '#efeee8', { rx: 0.6 }) +
     rect(px + M(1.6), h / 2 - M(4.0), M(1.0), M(8.0), T.chip, { rx: 0.3 });
+  s += bevel(T, px, py, pw, ph, 1.3, 1);
   s += rect(px + M(4.2), py + M(0.6), pw - M(4.8), ph - M(1.2), '#f2f0ea', { 'data-hook': 'paper', rx: 0.8 });
   const dw = M(66.89);
   const dh = M(29.05);
@@ -980,6 +1008,7 @@ export function max7219Matrix(props) {
         edge(T, T['plastic-black-edge'], T['stroke-fine']),
       ),
     );
+    g += bevel(T, fx, fy, face, face, 1.2, 1.2);
     const pitch = 3.8 * mm;
     const ox = fx + (face - 7 * pitch) / 2;
     const oy = fy + (face - 7 * pitch) / 2;
@@ -993,8 +1022,9 @@ export function max7219Matrix(props) {
           'data-led': `${k}-${r}-${c}`,
           'data-lit': isOn ? 'true' : 'false',
         });
-        g += circle(cx, cy, 0.8 * mm, isOn ? '#ffffff' : T['plastic-white-edge'], {
-          'fill-opacity': isOn ? 0.55 : 0.35,
+        g += circle(cx, cy, 1.45 * mm, isOn ? sheen('hot') : sheen('lens'), {
+          'fill-opacity': isOn ? 0.85 : 0.55,
+          'pointer-events': 'none',
         });
       }
     return tag('body', g);
@@ -1150,7 +1180,7 @@ export function tm1637Module(props) {
       horizontal ? len : t,
       horizontal ? t : len,
       on ? color : off,
-      { rx: t / 2, 'fill-opacity': on ? 1 : 0.6, 'data-segment': `${d}-${sgm}`, 'data-lit': on ? 'true' : 'false' },
+      { rx: t / 2, 'fill-opacity': on ? 1 : 0.32, 'data-segment': `${d}-${sgm}`, 'data-lit': on ? 'true' : 'false' },
     );
   };
   const oy = fy + 1.1 * p;
@@ -1169,7 +1199,7 @@ export function tm1637Module(props) {
     if (dp) {
       const pon = !!(props.dp && props.dp[d]);
       s += circle(ox + sw + 0.75 * p, oy + 2 * sh, 0.17 * p, pon ? color : off, {
-        'fill-opacity': pon ? 1 : 0.6,
+        'fill-opacity': pon ? 1 : 0.32,
         'data-segment': `${d}-7`,
         'data-lit': pon ? 'true' : 'false',
       });
@@ -1180,12 +1210,12 @@ export function tm1637Module(props) {
     const con = !!props.colon;
     s +=
       circle(cx, oy + sh * 0.55, 0.19 * p, con ? color : off, {
-        'fill-opacity': con ? 1 : 0.6,
+        'fill-opacity': con ? 1 : 0.32,
         'data-colon': 'true',
         'data-lit': con ? 'true' : 'false',
       }) +
       circle(cx, oy + sh * 1.45, 0.19 * p, con ? color : off, {
-        'fill-opacity': con ? 1 : 0.6,
+        'fill-opacity': con ? 1 : 0.32,
         'data-colon': 'true',
         'data-lit': con ? 'true' : 'false',
       });

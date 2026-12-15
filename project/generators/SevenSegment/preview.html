@@ -7,7 +7,7 @@
 <script>
 var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
-K.mount(root, K.sevenSegment({ value: "7" }), { pins: true, caption: "1 digit, red, 0.56 in" });
+K.mount(root, K.sevenSegment({ value: "7" }), { pins: true, caption: "red 7, inactive segments visible" });
 K.mount(root, K.sevenSegment({ value: "8", color: "yellow" }), { caption: "all on, yellow" });
 K.mount(root, K.sevenSegment({ digits: 4, value: "1234", color: "green", dp: [0, 1, 0, 0] }), { scale: 2, caption: "4 digits, green" });
 K.mount(root, K.sevenSegment({ digits: 2, value: "HE" }), { scale: 2, caption: "letters" });

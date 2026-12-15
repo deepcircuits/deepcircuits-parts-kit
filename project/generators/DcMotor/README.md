@@ -4,3 +4,4 @@ A brushed DC motor in two forms. `variant: 'hobby-130'` (the default) is the 130
 
 - The fan or the output shaft is `data-hook="rotor"` with `data-angle`; the host turns it by the solved speed, positive turning it clockwise.
 - `pins` renames the two leads.
+- On the TT motor the shaft rotates inside a fixed boss. The gearbox ribs and four cover screws stay in place.

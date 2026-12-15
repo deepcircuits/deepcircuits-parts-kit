@@ -8,7 +8,7 @@
 var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
 K.mount(root, K.ledStrip({ colors: ["#ff0000", "#00ff00", "#0000ff"] }), { pins: true, scale: 1.6, caption: "8 × 5050, three lit" });
-K.mount(root, K.ledStrip({ pixels: 4, pixelShape: "round", pixelSize: "3535" }), { scale: 1.6, caption: "4 round, 3535 pitch" });
+K.mount(root, K.ledStrip({ pixels: 4, pixelShape: "round", pixelSize: "3535", colors: [null, "#22c55e", "#3b82f6"] }), { scale: 1.6, caption: "4 round, 3535 pitch" });
 </script>
 </body>
 </html>

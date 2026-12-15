@@ -21,6 +21,9 @@ K.mount(root, K.hx711Board(), { scale: 1.5, caption: "hx711Board" });
 K.mount(root, K.microsdModule(), { scale: 1.5, caption: "microsdModule" });
 K.mount(root, K.rtcModule(), { scale: 1.5, caption: "rtcModule" });
 K.mount(root, K.ds3231Module({ indicators: { power: true } }), { scale: 1.5, caption: "ds3231Module, ZS-042" });
+K.mount(root, K.bme280Module(), { scale: 2.5, caption: "BME280, vented lid" });
+K.mount(root, K.max30102Module(), { scale: 2.5, caption: "MAX30102, optical sensor" });
+K.mount(root, K.vl53l0xModule(), { scale: 2.5, caption: "VL53L0X, ranging sensor" });
 </script>
 </body>
 </html>

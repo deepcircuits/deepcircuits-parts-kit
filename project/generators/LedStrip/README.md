@@ -4,3 +4,4 @@ The WS2812 strip: a black flexible board with `pixels` packages in a row (1 to 1
 
 - Each pixel is a group with `data-pixel` and `data-lit`; its lens is `data-hook="px-N"` with `data-level`, the hooks the host paints.
 - The width grows by whole pitches as pixels are added, so the output pads stay on the grid.
+- Both square and round packages use a radial halo that follows the colour and level of each pixel.

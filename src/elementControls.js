@@ -300,6 +300,10 @@ export const CONTROLS = {
   },
 };
 
+CONTROLS.panelButton = CONTROLS.pushbutton;
+CONTROLS.panelPotentiometer = CONTROLS.potentiometer;
+CONTROLS.toggleSwitch = CONTROLS.slideSwitch;
+
 function keypadToken(element) {
   return { key: element.querySelector('text')?.textContent ?? '', hook: element.getAttribute('data-hook') };
 }

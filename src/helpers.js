@@ -37,6 +37,7 @@ export function rotateArtwork(art, quarterTurns) {
         ? { ...p, x: r2(w - p.x), y: r2(h - p.y) }
         : { ...p, x: r2(p.y), y: r2(w - p.x) };
   return {
+    ...(art.imagePadding && { imagePadding: art.imagePadding.map((_, i, p) => p[(i + 4 - t) % 4]) }),
     width: W,
     height: H,
     svg: `${sized(open, W, H)}<g transform="${transform}">${inner}</g></svg>`,
@@ -52,6 +53,7 @@ export function flipArtwork(art, axis) {
   const across = axis === 'horizontal';
   const transform = across ? `translate(${w} 0) scale(-1 1)` : `translate(0 ${h}) scale(1 -1)`;
   return {
+    ...(art.imagePadding && { imagePadding: art.imagePadding.map((_, i, p) => p[(across ? 4 - i : 6 - i) % 4]) }),
     width: w,
     height: h,
     svg: `${open}<g transform="${transform}">${inner}</g></svg>`,
@@ -71,12 +73,29 @@ export function scopeIds(art, prefix) {
   };
 }
 
+/** Include the light outside the part's physical box in a standalone image.
+ * Keep the scale, translate the pins with the drawing and consume the padding once. */
+export function imageArtwork(art) {
+  if (!art.imagePadding) return art;
+  const [top, right, bottom, left] = art.imagePadding;
+  const width = r2(art.width + left + right);
+  const height = r2(art.height + top + bottom);
+  const { open, inner } = parts(art);
+  return {
+    width,
+    height,
+    svg: `${sized(open, width, height)}<g transform="translate(${left} ${top})">${inner}</g></svg>`,
+    pins: art.pins.map(pin => ({ ...pin, x: r2(pin.x + left), y: r2(pin.y + top) })),
+  };
+}
+
 /**
  * The drawing as an image source (a data: URL), for an <img>, a canvas or a CSS background. `ink` is the colour of what
  * stands on the canvas (a chip's pin names, a symbol's lines), the dark canvas ink by default. An image cannot read the
  * page's custom properties, so a drawing made in 'vars' mode shows its light values.
  */
 export function toDataUrl(art, props) {
+  art = imageArtwork(art);
   const ink = (props && props.ink) || FALLBACK['canvas-ink'];
   const { open } = parts(art);
   const root = /\scolor="[^"]*"/.test(open)

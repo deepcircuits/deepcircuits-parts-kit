@@ -33,9 +33,15 @@ export function logicSymbol(props) {
   const cy = outY;
   const hh = (y1 - y0) / 2;
   const bubble = INVERTED[gate] ? 2.6 : 0;
-  let orFamily = /or$/.test(gate) && gate !== 'xor' && gate !== 'xnor' ? true : gate === 'or' || gate === 'nor';
   const exclusive = gate === 'xor' || gate === 'xnor';
-  orFamily = gate === 'or' || gate === 'nor' || exclusive;
+  const orFamily = gate === 'or' || gate === 'nor' || exclusive;
+  const inX = x0 + (exclusive ? 0.5 * p : 0);
+  const tip = x1 - 2 * bubble;
+  // The pin rows get taller, but the gate must still fit between the leads.
+  const depth = tip - inX;
+  const arcWidth = Math.min(hh, depth * 0.62);
+  const indent = Math.min(hh / 4, depth * 0.2);
+  const back = x => `M${r2(x)} ${r2(y0)}Q${r2(x + 2 * indent)} ${r2(cy)} ${r2(x)} ${r2(y1)}`;
   const st = {
     fill: 'none',
     stroke: 'currentColor',
@@ -47,25 +53,25 @@ export function logicSymbol(props) {
   let body;
   if (single) body = path(`M${r2(x0)} ${r2(y0)}L${r2(x1 - bubble * 2)} ${r2(cy)}L${r2(x0)} ${r2(y1)}z`, 'none', st);
   else if (orFamily) {
-    const inX = x0 + (exclusive ? 0.5 * p : 0);
-    const bodyEnd = x1 - bubble * 2;
+    const shoulder = r2(inX + Math.min(hh * 1.2, depth * 0.72));
     body = path(
-      `M${r2(inX)} ${r2(y0)}Q${r2(inX + hh * 0.5)} ${r2(cy)} ${r2(inX)} ${r2(y1)}Q${r2(inX + hh * 1.2)} ${r2(y1)} ${r2(bodyEnd)} ${r2(cy)}Q${r2(inX + hh * 1.2)} ${r2(y0)} ${r2(inX)} ${r2(y0)}z`,
+      `${back(inX)}Q${shoulder} ${r2(y1)} ${r2(tip)} ${r2(cy)}Q${shoulder} ${r2(y0)} ${r2(inX)} ${r2(y0)}z`,
       'none',
       st,
     );
-    if (exclusive) body += path(`M${r2(x0)} ${r2(y0)}Q${r2(x0 + hh * 0.5)} ${r2(cy)} ${r2(x0)} ${r2(y1)}`, 'none', st);
+    if (exclusive) body += path(back(x0), 'none', st);
   } else
     body = path(
-      `M${r2(x0)} ${r2(y0)}H${r2(x1 - bubble * 2 - hh)}A${r2(hh)} ${r2(hh)} 0 0 1 ${r2(x1 - bubble * 2 - hh)} ${r2(y1)}H${r2(x0)}z`,
+      `M${r2(x0)} ${r2(y0)}H${r2(tip - arcWidth)}A${r2(arcWidth)} ${r2(hh)} 0 0 1 ${r2(tip - arcWidth)} ${r2(y1)}H${r2(x0)}z`,
       'none',
       st,
     );
   const pins = [];
   for (let i = 0; i < n; i++) {
     const y = inputY(i);
-    const lx = orFamily ? x0 + (exclusive ? 0.5 * p : 0) + hh * 0.5 * (1 - Math.pow((y - cy) / hh, 2)) : x0;
-    s += line(0, y, Math.max(x0, lx), y, 'currentColor', T['stroke-symbol']);
+    // The quadratic's y is linear in t. End the wire exactly on the back curve.
+    const lx = orFamily ? inX + indent * (1 - ((y - cy) / hh) ** 2) : x0;
+    s += line(0, y, lx, y, 'currentColor', T['stroke-symbol']);
     pins.push({ name: (props.inputNames || [])[i] || (single ? 'IN' : String.fromCharCode(65 + i)), x: 0, y });
   }
   s += body;

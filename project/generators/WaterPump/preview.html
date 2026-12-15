@@ -7,7 +7,7 @@
 var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
 K.mount(root, K.waterPump(), { pins: true, scale: 2, caption: "off" });
-K.mount(root, K.waterPump({ running: true }), { scale: 2, caption: "running" });
+K.mount(root, K.waterPump({ running: true }), { scale: 2, pins: true, caption: "running" });
 </script>
 </body>
 </html>

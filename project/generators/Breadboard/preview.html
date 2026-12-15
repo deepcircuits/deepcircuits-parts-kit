@@ -9,7 +9,8 @@ var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
 K.mount(root, K.breadboard(), { scale: 0.75, caption: "full, 63 columns" });
 K.mount(root, K.breadboard({ variant: "breadboard-half" }), { scale: 0.75, caption: "half" });
-K.mount(root, K.breadboard({ variant: "breadboard-mini" }), { scale: 0.75, caption: "mini" });
+K.mount(root, K.breadboard({ variant: "breadboard-mini" }), { scale: 1.5, caption: "mini, contacts and column numbers" });
+K.mount(root, K.breadboard({ variant: "breadboard-mini", color: "black" }), { scale: 1.5, caption: "mini, black" });
 </script>
 </body>
 </html>

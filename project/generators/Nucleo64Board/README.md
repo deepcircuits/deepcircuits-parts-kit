@@ -4,3 +4,4 @@ The Nucleo-64 board at its true 70 × 82.5 mm, measured from ST's photograph: th
 
 - Hooks: `data-hook="user-led"`, the power LED's `data-lit-state="powered"`, `data-hook="reset-button"`, `data-hook="user-button"`.
 - The morpho rows' outer columns are 2.5 inch apart and the Arduino sockets 1.9 inch apart, two pitches inside them, so an Uno shield fits as on the board. Like the board, the morpho pads carry no printed names, only CN7 and CN10 over them; every pin keeps its name for the host.
+- Fine trace bundles leave both controllers beneath the white solder mask.

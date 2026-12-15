@@ -9,7 +9,7 @@ var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
 K.mount(root, K.ledRing({ colors: ["#ff0000", "#ff8800", "#ffff00", "#00ff00", "#00ffff", "#0000ff", "#ff00ff"] }), { pins: true, scale: 1.6, caption: "16 pixels, 44.5 mm" });
 K.mount(root, K.ledRing({ pixels: 12 }), { scale: 1.6, caption: "12 pixels, 36.8 mm" });
-K.mount(root, K.ledRing({ pixels: 8 }), { scale: 1.6, caption: "8 pixels" });
+K.mount(root, K.ledRing({ pixels: 8, colors: ["#22c55e", null, "#3b82f6", null, "#22c55e", null, "#3b82f6"] }), { scale: 1.6, caption: "8 pixels, alternating" });
 </script>
 </body>
 </html>

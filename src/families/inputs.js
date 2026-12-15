@@ -11,3 +11,4 @@ export {
   irRemote,
   rotaryDialer,
 } from '../inputs.js';
+export { toggleSwitch, panelPotentiometer, panelButton } from '../hardware.js';

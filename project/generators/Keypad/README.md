@@ -5,4 +5,4 @@ A 4 × 4 membrane keypad as it is sold: the `plastic-black` sheet, sixteen keys 
 - Each key is `<g data-hook="key-R-C">` (1-based row and column) with `data-pressed`; the host darkens the pressed key.
 - The tail's pins are `leg` kind a pitch apart, so the keypad plugs into a breadboard or a header.
 - `rows` and `cols` draw a 3 × 4 or 4 × 3 keypad with the same rules.
-- Legends are white at 11px, so the sheet reads at 100 %; a pressed key darkens with its legend dimmed.
+- Single characters use 17 px white type. A pressed key sinks into its recess and darkens while the legend stays bright.

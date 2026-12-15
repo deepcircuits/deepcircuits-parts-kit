@@ -58,4 +58,6 @@ for pin in uno['pins'][:3]:
 print([image['file'] for image in uno['images']])  # ['uno-class-board.svg', 'uno-class-board--indicators-lit.svg']
 ```
 
-Positions are measured from the part's top-left corner. If you show a picture at another size, multiply them by the shown width divided by the part's `width`.
+Positions start at the top left of the image. Use the selected picture's `width`, `height` and `pins` where provided, falling back to the part's values. If you scale the picture uniformly, multiply the coordinates by the displayed width divided by the image width.
+
+The 5 mm LED, RGB LED and single addressable LED include room for their full halo in every state, so switching them on keeps the pins in place. In JavaScript, `imageArtwork(drawPart(id, options))` gives you the same dimensions and pin coordinates as the file. For inline circuit layout, use `partPins(id, options)` as before.

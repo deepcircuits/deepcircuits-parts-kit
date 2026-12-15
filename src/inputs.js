@@ -83,30 +83,31 @@ export function pushbutton(props) {
     T.metal,
     Object.assign({ rx: 1.4 }, edge(T, T['metal-edge'], T['stroke-detail'])),
   );
-  if (!small)
-    [
-      [c.x - half + 2.2, c.y],
-      [c.x + half - 2.2, c.y],
-    ].forEach((t, j) => {
-      const i = j + 2;
-      s += rect(
-        t[0] - (i < 2 ? 2.8 : 1.2),
-        t[1] - (i < 2 ? 1.2 : 2.8),
-        i < 2 ? 5.6 : 2.4,
-        i < 2 ? 2.4 : 5.6,
-        T['metal-edge'],
-        { rx: 0.5 },
-      );
-    });
+  const plate = half - inset;
+  s += rect(c.x - plate, c.y - plate, 2 * plate, 2 * plate, sheen('metal'), { rx: 1.4 });
+  s += bevel(T, c.x - plate, c.y - plate, 2 * plate, 2 * plate, small ? 0.8 : 1.4, 1.4);
+  for (const side of [-1, 1]) {
+    const corner = side * plate * 0.78;
+    for (const y of [corner, -corner]) {
+      const x = c.x + corner;
+      s += circle(x, c.y + y, plate * 0.115, T['plastic-black-edge'], edge(T, T['metal-edge'], 0.6));
+      s += circle(x - 0.25, c.y + y - 0.25, plate * 0.075, T['plastic-grey']);
+    }
+    if (!small) s += rect(c.x + side * plate - 1.2, c.y - 2.8, 2.4, 5.6, T['metal-edge'], { rx: 0.5 });
+  }
   const r = (small ? 1.75 : 3.5) * mm;
   const ring = small ? 1.2 : 2.4;
   s += circle(c.x, c.y, r + ring, T['plastic-black-edge']);
   s += circle(c.x, c.y, r + ring * 0.6, T.metal, edge(T, T['metal-edge'], T['stroke-fine']));
-  s += circle(c.x + 0.6, c.y + 0.9, r, '#000000', { 'fill-opacity': pressed ? 0.45 : 0.3 });
+  // The raised cap casts a shadow down the sleeve. Pressing it exposes the recessed lip.
+  const face = pressed ? r * 0.83 : r;
+  const faceY = c.y + (pressed ? 0.6 : -0.6);
+  s += circle(c.x, c.y, r + 0.3, T.cavity);
+  if (!pressed) s += circle(c.x, c.y + 1, r, T['plastic-black-edge']);
   s += circle(
     c.x,
-    c.y,
-    pressed ? r * 0.92 : r,
+    faceY,
+    face,
     cap,
     Object.assign(
       {
@@ -120,12 +121,16 @@ export function pushbutton(props) {
       edge(T, T['plastic-black-edge'], T['stroke-detail']),
     ),
   );
-  s += circle(c.x, c.y, (pressed ? r * 0.92 : r) - 2.2, '#000000', { 'fill-opacity': pressed ? 0.18 : 0.08 });
-  s += path(
-    `M${r2(c.x - r * 0.62)} ${r2(c.y - r * 0.3)}A${r2(r * 0.7)} ${r2(r * 0.7)} 0 0 1 ${r2(c.x - r * 0.2)} ${r2(c.y - r * 0.66)}`,
-    'none',
-    { stroke: '#ffffff', 'stroke-width': 1.4, 'stroke-linecap': 'round', 'stroke-opacity': pressed ? 0.14 : 0.3 },
-  );
+  s += circle(c.x, faceY, face - 0.55, pressed ? '#000000' : sheen('lens'), {
+    'fill-opacity': pressed ? 0.28 : 0.65,
+    'pointer-events': 'none',
+  });
+  s += circle(c.x, faceY, face * 0.8, 'none', {
+    stroke: pressed ? T['plastic-black-edge'] : '#ffffff',
+    'stroke-width': 0.65,
+    'stroke-opacity': pressed ? 0.7 : 0.18,
+    'pointer-events': 'none',
+  });
   return art(
     w,
     h,
@@ -418,6 +423,7 @@ export function joystick(props) {
   });
   pins = hdr.pins;
   // The cap: the skirt and its shadow on the board, then the thumb pad with its dished top.
+  const radius = (props.pressed ? 8.15 : 9) * mm;
   const cx = ext + 19.5 * mm;
   const cy = h / 2;
   const travel = 0.7 * p;
@@ -428,7 +434,7 @@ export function joystick(props) {
     'g',
     { 'data-hook': 'boot', 'data-part': 'boot', transform: `translate(${r2(dx / 3)} ${r2(dy / 3)})` },
     circle(cx, cy, 12 * mm, T['plastic-black'], edge(T, T['plastic-black-edge'])) +
-      circle(cx, cy, 12 * mm, sheen('dome'), { 'fill-opacity': 0.3 }),
+      circle(cx, cy, 12 * mm, sheen('dome'), { 'fill-opacity': 0.65 }),
   );
   s += el(
     'g',
@@ -443,23 +449,24 @@ export function joystick(props) {
       'data-cy': r2(cy),
       transform: `translate(${r2(dx)} ${r2(dy)})`,
     },
-    circle(cx, cy, 9.4 * mm, '#000000', { 'fill-opacity': 0.3 }) +
+    circle(cx, cy, 9.4 * mm, T.cavity) +
       circle(
         cx,
         cy,
-        9 * mm,
+        radius,
         T['plastic-black'],
         Object.assign(
           { 'data-hook': 'cap', 'data-pressed': props.pressed ? 'true' : undefined },
           edge(T, T['plastic-black-edge']),
         ),
       ) +
-      circle(cx, cy, 9 * mm, sheen('dome'), { 'fill-opacity': 0.22 }) +
-      circle(cx, cy, 7.2 * mm, '#000000', {
-        'fill-opacity': props.pressed ? 0.3 : 0.18,
-        stroke: '#ffffff',
-        'stroke-opacity': 0.1,
-        'stroke-width': T['stroke-fine'],
+      circle(cx, cy, radius, sheen('lens'), { 'fill-opacity': props.pressed ? 0.36 : 0.82 }) +
+      circle(cx, cy, radius * 0.8, T['plastic-black'], edge(T, T['plastic-black-edge'], 0.85)) +
+      // A dish catches the light on its lower right, opposite the raised lip.
+      circle(cx, cy, radius * 0.79, sheen('dome'), {
+        transform: `rotate(180 ${r2(cx)} ${r2(cy)})`,
+        'fill-opacity': props.pressed ? 0.26 : 0.54,
+        'pointer-events': 'none',
       }),
   );
   return art(
@@ -537,13 +544,21 @@ export function keypad(props) {
       s += el(
         'g',
         { 'data-hook': `key-${r + 1}-${c + 1}`, 'data-part': 'key', 'data-pressed': down ? 'true' : undefined },
-        rect(kx, ky, key, key, T[ink], Object.assign({ rx: 0.5 * p }, edge(T, T[`${ink}-edge`], T['stroke-detail']))) +
+        rect(kx - 1.5, ky - 1.5, key + 3, key + 5, T.cavity, { rx: 0.6 * p }) +
+          rect(
+            kx,
+            ky + (down ? 2 : 0),
+            key,
+            key,
+            T[ink],
+            Object.assign({ rx: 0.5 * p }, edge(T, T[`${ink}-edge`], T['stroke-detail'])),
+          ) +
           (down
-            ? rect(kx, ky, key, key, '#000000', { rx: 0.5 * p, 'fill-opacity': 0.38 })
-            : bevel(T, kx, ky, key, key, 1.6, 0.5 * p)) +
-          text(kx + key / 2, ky + key / 2 + 4.0, legend, 11, T['plastic-white'], {
+            ? rect(kx, ky + 2, key, key, '#000000', { rx: 0.5 * p, 'fill-opacity': 0.38 })
+            : bevel(T, kx, ky, key, key, 2.8, 0.5 * p)) +
+          text(kx + key / 2, ky + key / 2 + (down ? 8 : 6), legend, legend.length > 1 ? 11 : 17, T['plastic-white'], {
             'font-weight': 700,
-            'fill-opacity': down ? 0.7 : 1,
+            'fill-opacity': 1,
           }),
       );
     }
@@ -573,6 +588,25 @@ export function keypad(props) {
   });
   s += hdr.svg;
   return art(w, h, `${rows} x ${cols} membrane keypad`, s, hdr.pins);
+}
+
+const REMOTE_ICONS = {
+  play: 'M-7 -6L1 0L-7 6ZM3 -6h2v12H3ZM7 -6h2v12H7Z',
+  prev: 'M7 -6L0 0L7 6ZM0 -6L-6 0L0 6ZM-9 -6h2v12h-2Z',
+  next: 'M-7 -6L0 0L-7 6ZM0 -6L6 0L0 6ZM9 -6h-2v12h2Z',
+  up: 'M-7 3L0 -5L7 3H4L0 -1L-4 3Z',
+  down: 'M-7 -3L0 5L7 -3H4L0 1L-4 -3Z',
+};
+function remoteIcon(key, x, y, ink) {
+  const transform = `translate(${r2(x)} ${r2(y)})`;
+  if (key === 'power')
+    return path('M-4 -5A7 7 0 1 0 4 -5M0 -8V0', 'none', {
+      transform,
+      stroke: ink,
+      'stroke-width': 2.5,
+      'stroke-linecap': 'round',
+    });
+  return Object.hasOwn(REMOTE_ICONS, key) ? path(REMOTE_ICONS[key], ink, { transform }) : '';
 }
 
 /**
@@ -657,23 +691,17 @@ export function irRemote(props) {
       const ky = 5.4 * p + r * 3.9 * p;
       const down = pressed === k[0];
       const kr = 1.6 * p;
-      const word = k[1].length > 2;
-      const size = word ? 5.2 : 8;
+      const size = Math.max(4, Math.min(13, 35 / Math.max(1, k[1].length)));
+      const colour = k[0] === 'power' ? T['plastic-red'] : T['plastic-grey'];
+      const faceY = ky + (down ? 1.5 : -1);
+      const symbol = !props.keys && remoteIcon(k[0], kx, faceY, T['chip-print']);
       s += el(
         'g',
         { 'data-hook': `key-${k[0]}`, 'data-part': 'key', 'data-pressed': down ? 'true' : undefined },
-        circle(
-          kx,
-          ky,
-          kr,
-          down ? '#1a1f24' : T['plastic-grey'],
-          edge(T, down ? '#0b0e11' : T['plastic-grey-edge'], T['stroke-detail']),
-        ) +
-          (down ? '' : circle(kx, ky, kr, sheen('lens'), { 'fill-opacity': 0.45 })) +
-          text(kx, ky + size * 0.36, k[1], size, T['plastic-white'], {
-            'font-weight': 700,
-            'fill-opacity': down ? 0.7 : 1,
-          }),
+        circle(kx, ky + 1, kr + 1.5, T.cavity) +
+          circle(kx, faceY, down ? kr - 1.5 : kr, colour, edge(T, T['plastic-grey-edge'], T['stroke-detail'])) +
+          circle(kx, faceY, kr - 1.5, down ? '#000000' : sheen('lens'), { 'fill-opacity': 0.45 }) +
+          (symbol || text(kx, faceY + size * 0.36, k[1], size, T['chip-print'], { 'font-weight': 700 })),
       );
     });
   });
@@ -729,7 +757,7 @@ export function rotaryDialer(props) {
     const hy = cy + Math.sin(a) * ring;
     const dx = cx + Math.cos(a) * (ring - 2.6 * p);
     const dy = cy + Math.sin(a) * (ring - 2.6 * p);
-    digits += text(dx, dy + 2.2, String((i + 1) % 10), 6.4, T['plastic-white'], { 'font-weight': 700 });
+    digits += text(dx, dy + 4.3, String((i + 1) % 10), 12, T['plastic-white'], { 'font-weight': 700 });
     holes += `M${r2(hx - holeR)} ${r2(hy)}a${r2(holeR)} ${r2(holeR)} 0 1 0 ${r2(2 * holeR)} 0a${r2(holeR)} ${r2(holeR)} 0 1 0 ${r2(-2 * holeR)} 0z`;
   }
   const disc = `M${r2(cx - R)} ${r2(cy)}a${r2(R)} ${r2(R)} 0 1 0 ${r2(2 * R)} 0a${r2(R)} ${r2(R)} 0 1 0 ${r2(-2 * R)} 0z`;
@@ -752,6 +780,8 @@ export function rotaryDialer(props) {
       stroke: T['plastic-black-edge'],
       'stroke-width': T['stroke-outline'],
     }) +
+      path(holes, 'none', { stroke: T['plastic-grey'], 'stroke-width': 1.8 }) +
+      circle(cx, cy, R - 2, 'none', { stroke: T['plastic-grey'], 'stroke-width': 1.2 }) +
       digits +
       circle(cx, cy, 2.4 * p, T.metal, edge(T, T['metal-edge'])) +
       circle(cx, cy, 1.0 * p, T['plastic-black'], edge(T, T['metal-edge'], T['stroke-fine'])),
@@ -825,12 +855,21 @@ export function rotaryEncoder(props) {
       rect(cx - half, cy - half, 2 * half, 2 * half, T.metal, Object.assign({ rx: 1 }, edge(T, T['metal-edge']))),
   );
   s += bevel(T, cx - half, cy - half, 2 * half, 2 * half, 1.8);
-  // The threaded bushing round the shaft.
-  const rb = 3.5 * mm;
-  s +=
-    circle(cx, cy, rb, T.metal, edge(T, T['metal-edge'])) +
-    circle(cx, cy, rb - 0.6, 'none', { stroke: T['metal-edge'], 'stroke-width': 0.5, 'stroke-opacity': 0.8 }) +
-    circle(cx, cy, rb - 1.4, 'none', { stroke: T['metal-edge'], 'stroke-width': 0.5, 'stroke-opacity': 0.6 });
+  // The nut stays put while the shaft turns inside the threaded collar.
+  const nut = Array.from({ length: 6 }, (_, i) => {
+    const a = (i * Math.PI) / 3;
+    return `${r2(cx + 5.4 * mm * Math.cos(a))} ${r2(cy + 5.4 * mm * Math.sin(a))}`;
+  });
+  s += path(`M${nut.join('L')}Z`, T.metal, edge(T, T['lead-edge'], 0.85));
+  for (let i = 0; i < 6; i++)
+    s += path(`M${nut[i]}L${nut[(i + 1) % 6]}L${r2(cx)} ${r2(cy)}Z`, i >= 3 ? '#ffffff' : '#000000', {
+      'fill-opacity': [0.16, 0.26, 0.08, 0.38, 0.56, 0.15][i],
+    });
+  const rb = 3.65 * mm;
+  s += circle(cx, cy, rb + 1, T['metal-edge'], edge(T, T['lead-edge'], 0.75));
+  s += circle(cx, cy, rb, T.metal, edge(T, T['metal-edge'], 0.6));
+  s += circle(cx, cy, rb - 1, T['metal-edge']);
+  s += circle(cx, cy, rb - 1.8, T['plastic-black-edge']);
   // The D shaft, its flat toward the top at detent 0; the group spans the body, so the whole encoder turns it.
   const rs = 3 * mm;
   const flat = 1.5 * mm;
@@ -851,14 +890,15 @@ export function rotaryEncoder(props) {
     circle(cx, cy, half, T.metal, { 'fill-opacity': 0 }) +
       path(
         d,
-        props.pressed ? T['metal-edge'] : T.metal,
+        props.pressed ? T.lead : T.metal,
         Object.assign(
           { 'data-hook': 'cap', 'data-pressed': props.pressed ? 'true' : undefined },
           edge(T, T['metal-edge'], T['stroke-detail']),
         ),
       ) +
       path(d, sheen('metal'), { 'fill-opacity': props.pressed ? 0.3 : 0.75 }) +
-      line(cx - chord + 0.6, cy - flat, cx + chord - 0.6, cy - flat, T['metal-edge'], 0.9),
+      line(cx - chord + 0.6, cy - flat, cx + chord - 0.6, cy - flat, T['lead-edge'], 1.1) +
+      line(cx, cy - flat + 1, cx, cy + 0.5, T['plastic-black-edge'], 2.4, { 'stroke-linecap': 'round' }),
   );
   s += hdr.svg;
   return art(w, h, `Rotary encoder at detent ${detent}${props.pressed ? ', pressed' : ''}`, s, hdr.pins);

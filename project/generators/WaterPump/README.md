@@ -4,3 +4,4 @@ The mini submersible pump lying flat: its 34 × 24 mm `plastic-black` body, the 
 
 - The body is `data-hook="pump"` with `data-running`; `running: true` also draws the water leaving the outlet in `lens-blue`, tagged `flow` (`data-hook="flow"`).
 - `pins` renames the two leads.
+- The outlet has a raised lip and the inlet slots have recessed edges. The black lead has a light edge so it remains visible on a dark canvas.

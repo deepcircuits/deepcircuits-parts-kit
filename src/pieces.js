@@ -59,6 +59,17 @@ export function smd(T, kind, x, y, horizontal) {
       T['cap-stripe'],
       { rx: 0.2, 'fill-opacity': 0.9 },
     );
+  // The soldered end caps catch light on their shoulders.
+  for (const t of [0.04, 0.86]) {
+    s += rect(
+      x + (horizontal ? t : 0.06) * w,
+      y + (horizontal ? 0.06 : t) * h,
+      horizontal ? w * 0.1 : w * 0.88,
+      horizontal ? h * 0.88 : h * 0.1,
+      T.metal,
+      { rx: 0.24 },
+    );
+  }
   return tag('smd', s);
 }
 
@@ -71,6 +82,11 @@ export function dipOnBoard(T, x, cy, lengthPitches, label, pin1Right) {
   const n = Math.round(lengthPitches);
   for (let i = 0; i < n; i++) {
     const lx = x + (i + 0.5) * p;
+    for (const sign of [-1, 1]) {
+      const py = cy + sign * (1.5 * p - 0.7);
+      s += rect(lx - 2.1, py - 1.35, 4.2, 2.7, T['lead-edge'], { rx: 0.8 });
+      s += rect(lx - 1.7, py - 0.95, 3.4, 1.9, T.metal, { rx: 0.65 });
+    }
     s +=
       rect(lx - 1.1, cy - 1.5 * p, 2.2, 1.5 * p - bh / 2 + 0.6, T.lead, { rx: 0.3 }) +
       rect(lx - 1.1, cy + bh / 2 - 0.6, 2.2, 1.5 * p - bh / 2 + 0.6, T.lead, { rx: 0.3 });
@@ -104,8 +120,14 @@ export function dipOnBoard(T, x, cy, lengthPitches, label, pin1Right) {
     });
   if (label)
     s +=
-      text(x + bw / 2, cy - 0.4, label, 4.4, T['chip-print']) +
-      text(x + bw / 2, cy + PIN_LABEL + 0.2, lotCode(label), PIN_LABEL, T['chip-print'], { 'fill-opacity': 0.85 });
+      text(
+        x + bw / 2,
+        cy - 0.9,
+        label,
+        Math.min(6, Math.max(4.4, (bw - 10) / textWidth(label.length, 1))),
+        T['chip-print'],
+        { 'font-weight': 600 },
+      ) + text(x + bw / 2, cy + PIN_LABEL + 0.2, lotCode(label), PIN_LABEL, T['chip-print'], { 'fill-opacity': 0.85 });
   return s;
 }
 
@@ -152,12 +174,18 @@ export function usbPort(T, props) {
   s += R(-0.5, 0.5, 0.1, 1.0, sheen('metal'), { rx, 'fill-opacity': 0.75 });
   s += R(-0.5, 0.5, 0.1, 0.24, '#ffffff', { rx, 'fill-opacity': 0.18 });
   s += seam(0.5);
+  // Stamped tabs on the shell. Keep the contact tongue inside the mouth.
+  for (const u of [-0.25, 0.25]) {
+    s += R(u - 0.08, u + 0.08, 0.28, 0.43, T['metal-edge'], { rx: 0.4 });
+    s += R(u - 0.055, u + 0.055, 0.28, 0.39, T.metal, { rx: 0.25 });
+  }
   if (kind === 'c') s += R(-0.34, 0.34, 0.8, 0.95, T['plastic-black'], { rx: 0.075 * L });
   else {
     if (kind === 'mini') s += R(-0.12, 0.12, 0.58, 0.72, T.cavity, { rx: 0.3 });
     else s += R(-0.34, -0.2, 0.6, 0.76, T.cavity, { rx: 0.3 }) + R(0.2, 0.34, 0.6, 0.76, T.cavity, { rx: 0.3 });
     s += R(-0.38, 0.38, 0.86, 0.97, T['plastic-black'], { rx: 0.4 });
   }
+  s += R(-0.26, 0.26, 0.89, 0.93, T.lead, { rx: 0.2 });
   return tag('usb', s);
 }
 
@@ -350,7 +378,8 @@ export function qfp(T, x, y, w, h, nSide, label) {
   }
   s += rect(x, y, w, h, T.chip, Object.assign({ rx: T['radius-chip'] }, edge(T, T['chip-edge'])));
   s += rect(x + 0.6, y + 0.6, w - 1.2, 1.1, '#ffffff', { rx: 0.5, 'fill-opacity': T['opacity-light'] * 0.4 });
-  s += circle(x + 3.2, y + 3.2, 0.9, T['chip-print']);
+  s += bevel(T, x, y, w, h, 0.85, T['radius-chip']);
+  s += circle(x + 3.2, y + 3.2, 1.15, T['chip-print'], edge(T, T['chip-edge'], 0.5));
   if (label) {
     const fit = Math.floor((w - 2.4) / textWidth(1, PIN_LABEL));
     const lbl = String(label);
@@ -420,13 +449,20 @@ export function to92Package(T, cx, y, bottom, lines, heat) {
     const x = cx + (i - 1) * p;
     const dx = (i - 1) * 1.27 * (p / 2.54);
     const d = `M${r2(cx + dx)} ${r2(y + bh - 1)}V${r2(y + bh + 0.9 * p)}L${r2(x)} ${r2(y + bh + 1.7 * p)}V${r2(bottom)}`;
-    s += tag('leg', leadPath(T, d));
+    s += tag(
+      'leg',
+      leadPath(T, d) +
+        rect(cx + dx - 1.65, y + bh - 1, 3.3, 5.4, T.metal, { rx: 0.5, ...edge(T, T['lead-edge'], 0.45) }),
+    );
   }
   const outline = `M${r2(bx)} ${r2(y + bh)}V${r2(y + 2.2)}a2.2 2.2 0 0 1 2.2 -2.2H${r2(bx + bw - 2.2)}a2.2 2.2 0 0 1 2.2 2.2V${r2(y + bh)}Z`;
   s += tag(
     'body',
     path(outline, T['plastic-black'], Object.assign({ 'stroke-linejoin': 'round' }, edge(T, T['plastic-black-edge']))),
   );
+  s += rect(bx + 0.7, y + 2.2, 0.75, bh - 3, T['plastic-grey'], { 'fill-opacity': 0.6 });
+  s += rect(bx + bw - 1.6, y + 2.2, 0.9, bh - 3, T['plastic-black-edge']);
+  s += line(bx + 0.7, y + bh - 1, bx + bw - 0.7, y + bh - 1, T['plastic-black-edge'], 0.7);
   if (heat !== undefined)
     s += path(outline, T['band-red'], {
       'data-hook': 'heat',

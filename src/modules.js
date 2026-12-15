@@ -102,7 +102,7 @@ export function moduleTemplate(props) {
     });
   }
   if (part !== 'dual-can')
-    s += rect(0.5 * p, top - 0.25 * p, w - p, bottom - top + 0.5 * p, 'none', {
+    s += rect(0.5 * p, top - 0.25 * p, w - p, bottom - top + 0.2 * p, 'none', {
       rx: 1,
       stroke: f.silk,
       'stroke-width': T['stroke-fine'],
@@ -110,12 +110,14 @@ export function moduleTemplate(props) {
     });
   const hdr = header({ x: startX, y: rowY, labels: names, side: 'above', silk: f.silk, rotate: rotateLabels });
   // Traces from the header pads up toward the part, and a via or two.
-  hdr.pins.forEach((pn, i) => {
-    const dx = (i - (names.length - 1) / 2) * 0.35 * p;
+  hdr.pins.forEach(pn => {
+    // Fan inward from the far side of the silk. Keep the lettering clear.
+    const dx = Math.max(-0.7 * p, Math.min(0.7 * p, (cx - pn.x) * 0.4));
     s += trace(T, props.finish || 'purple', [
-      [pn.x, pn.y],
-      [pn.x, rowY - 1.1 * p],
-      [pn.x + dx, bottom + 0.1 * p],
+      [pn.x, bottom - 0.15 * p],
+      [pn.x, bottom - 0.45 * p],
+      [pn.x + dx, bottom - 0.45 * p - Math.abs(dx)],
+      [pn.x + dx, mid],
     ]);
   });
   if (w >= 8 * p && part !== 'sensor' && part !== 'dome' && (part !== 'dual-can' || w >= 14 * p))
@@ -127,7 +129,40 @@ export function moduleTemplate(props) {
     // The sensor package as the real one is: a SOIC with leads (default), a metal-lid LGA with its vent hole (BMP180), or a QFN with pads on four sides (MPU6050).
     const ic = props.ic || 'soic';
     let chipS = '';
-    if (ic === 'lga') {
+    if (ic === 'tof') {
+      // VL53L0X, 4.4 × 2.4 mm. Two optical apertures in a moulded housing.
+      const x = cx - 2.2 * mm,
+        y = mid - 1.2 * mm;
+      chipS += rect(x, y, 4.4 * mm, 2.4 * mm, T.chip, { rx: 1.1, ...edge(T, T['chip-edge'], 0.7) });
+      chipS += bevel(T, x, y, 4.4 * mm, 2.4 * mm, 0.75, 1.1);
+      for (const [offset, radius] of [
+        [-1.15, 0.72],
+        [1.2, 0.49],
+      ]) {
+        const lensX = cx + offset * mm;
+        chipS += circle(lensX, mid, radius * mm, T.glass, edge(T, T['metal-edge'], 0.5));
+        chipS += circle(lensX, mid, radius * mm - 0.35, sheen('lens'), { 'fill-opacity': 0.9 });
+      }
+      chipS += line(cx + 0.45, y + 1.3, cx + 0.45, y + 2.4 * mm - 1.3, T['chip-edge'], 0.65);
+    } else if (ic === 'optical') {
+      // MAX30102: 5.6 x 3.3 mm, emitter and receiver separated under the cover glass.
+      const x = cx - 2.8 * mm;
+      const y = mid - 1.65 * mm;
+      chipS += rect(x, y, 5.6 * mm, 3.3 * mm, T.chip, { rx: 0.65, ...edge(T, T['chip-edge'], T['stroke-detail']) });
+      chipS += bevel(T, x, y, 5.6 * mm, 3.3 * mm, 0.7, 0.65);
+      chipS += rect(x + 1.7, y + 1.7, 5.6 * mm - 3.4, 3.3 * mm - 3.4, T.glass, { rx: 0.6 });
+      chipS += rect(cx - 1.85 * mm, mid - 0.85 * mm, 1.55 * mm, 1.7 * mm, T['plastic-grey'], { rx: 0.4 });
+      for (const sign of [-1, 1])
+        chipS += rect(
+          cx + 0.75 * mm,
+          mid + sign * 0.5 * mm - 1.1,
+          3,
+          2.2,
+          sign < 0 ? T['band-red'] : T['band-violet'],
+          { rx: 0.35, 'fill-opacity': 0.7 },
+        );
+      chipS += rect(x + 1.7, y + 1.7, 5.6 * mm - 3.4, 3.3 * mm - 3.4, sheen('lens'), { rx: 0.6, 'fill-opacity': 0.6 });
+    } else if (ic === 'lga') {
       chipS += rect(
         cx - half,
         mid - half,
@@ -140,7 +175,7 @@ export function moduleTemplate(props) {
         rect(cx - half + 0.5, mid - half + 0.5, 2 * half - 1, 0.9, '#ffffff', {
           rx: 0.4,
           'fill-opacity': T['opacity-light'] * 0.5,
-        }) + circle(cx + half * 0.3, mid + half * 0.3, half * 0.22, T.hole);
+        }) + circle(cx + half * 0.3, mid + half * 0.3, half * 0.22, T.cavity);
     } else {
       chipS += rect(
         cx - half,
@@ -177,7 +212,7 @@ export function moduleTemplate(props) {
     s += tag('chip', chipS);
     // The lot code at the floor size, as many characters as the body holds (a small package carries a short code).
     const codeFit = Math.floor((2 * half - 1.6) / textWidth(1, PIN_LABEL));
-    if (half >= 0.8 * p && codeFit >= 4)
+    if (ic !== 'optical' && ic !== 'tof' && ic !== 'lga' && half >= 0.8 * p && codeFit >= 4)
       s += text(cx, mid + half * 0.55, lotCode(props.label || 'IC').slice(0, codeFit), PIN_LABEL, T['chip-print'], {
         'fill-opacity': 0.85,
       });
@@ -612,6 +647,13 @@ export function multimeter(props) {
     rect(0, 0, w, h, T['plastic-amber'], Object.assign({ rx: 1.2 * p }, edge(T, T['plastic-amber-edge']))),
   );
   s += bevel(T, 0, 0, w, h, 2.2, 1.2 * p);
+  // Moulded ribs on the rubber boot at the grip.
+  for (const x of [2.3, w - 7.2])
+    for (let i = 0; i < 11; i++) {
+      const y = (9 + i * 0.68) * p;
+      s += rect(x, y, 4.9, 3.2, T['plastic-amber-edge'], { rx: 1.2 });
+      s += line(x + 0.6, y + 0.5, x + 4.2, y + 0.5, '#ffffff', 0.7, { 'stroke-opacity': 0.52 });
+    }
   s += rect(
     0.8 * p,
     0.8 * p,
@@ -630,6 +672,10 @@ export function multimeter(props) {
     rect(gx - 0.4 * p, gy - 0.4 * p, gw + 0.8 * p, gh + 0.8 * p, T.bezel, { rx: 0.4 * p }) +
       rect(gx, gy, gw, gh, T['lcd-green'], { rx: 0.2 * p }),
   );
+  s += bevel(T, gx - 0.4 * p, gy - 0.4 * p, gw + 0.8 * p, gh + 0.8 * p, 1.6, 0.4 * p);
+  s += rect(gx, gy, gw, gh, 'none', { rx: 1.8, ...edge(T, T['plastic-black-edge'], 1.3) });
+  s += rect(gx + 0.6, gy + 0.6, gw - 1.2, gh - 1.2, sheen('lens'), { 'fill-opacity': 0.23, rx: 1.5 });
+  s += rect(gx + 1, gy + 1, gw - 2, 2.1, '#000000', { 'fill-opacity': 0.16 });
   const ink = T['lcd-ink'];
   const base = gy + gh - 0.6 * p;
   const right = gx + gw - 0.3 * p;
@@ -647,9 +693,18 @@ export function multimeter(props) {
   const cy = 12.6 * p;
   const angle = mode === 'current' ? 45 : -45;
   const grip =
-    circle(cx, cy, 2.5 * p, T['plastic-black'], edge(T, T['plastic-grey-edge'])) +
-    rect(cx - 0.45 * p, cy - 2.3 * p, 0.9 * p, 4.6 * p, T['plastic-grey'], { rx: 0.4 * p }) +
-    circle(cx, cy - 1.75 * p, 0.25 * p, T['plastic-white']);
+    circle(cx, cy, 2.78 * p, T['plastic-black-edge'], edge(T, T['lead-edge'], 0.75)) +
+    circle(cx, cy, 2.48 * p, T['plastic-black'], edge(T, T['plastic-grey'], 0.9)) +
+    circle(cx, cy, 2.4 * p, sheen('lens'), { 'fill-opacity': 0.25 }) +
+    rect(cx - 0.66 * p, cy - 2.49 * p, 1.32 * p, 5.04 * p, T['plastic-grey'], {
+      rx: 3,
+      ...edge(T, T['plastic-black-edge']),
+    }) +
+    bevel(T, cx - 0.66 * p, cy - 2.49 * p, 1.32 * p, 5.04 * p, 1.5, 3) +
+    Array.from({ length: 6 }, (_, i) =>
+      line(cx - 3, cy - 7 + i * 3.7, cx + 3, cy - 7 + i * 3.7, T['plastic-black'], 1.3),
+    ).join('') +
+    rect(cx - 1.7, cy - 2.43 * p, 3.4, 1.22 * p, T['plastic-white'], { rx: 1 });
   s += tag(
     'dial',
     circle(cx, cy, 3.2 * p, T['plastic-grey'], edge(T, T['plastic-grey-edge'])) +
@@ -688,7 +743,8 @@ export function multimeter(props) {
   ]) {
     s += tag(
       'socket',
-      circle(x, jy, 1.3 * p, ring, edge(T, T['plastic-grey-edge'])) +
+      circle(x, jy, 1.55 * p, T.cavity, edge(T, T['plastic-grey'], 0.95)) +
+        circle(x, jy, 1.3 * p, ring, edge(T, T['plastic-grey-edge'])) +
         circle(x, jy, 0.8 * p, T.cavity) +
         circle(x, jy, 0.45 * p, T.metal, edge(T, T['metal-edge'], T['stroke-fine'])) +
         circle(x, jy, 0.22 * p, T.cavity),
@@ -875,10 +931,11 @@ export function rtcModule(props) {
     circle(ccx, ccy, cr + 0.45 * p, T.pad, edge(T, T['metal-edge'], T['stroke-fine'])) +
       rect(ccx - cr - 0.9 * p, ccy - 0.35 * p, 0.8 * p, 0.7 * p, T.pad, { rx: 0.3 }) +
       rect(ccx + cr + 0.2 * p, ccy - 0.35 * p, 0.8 * p, 0.7 * p, T.pad, { rx: 0.3 }) +
-      circle(ccx, ccy, cr, T['plastic-black'], edge(T, T['plastic-black-edge'])) +
+      circle(ccx, ccy, cr, T.metal, edge(T, T['plastic-black-edge'])) +
+      circle(ccx, ccy, cr - 2, 'none', edge(T, T['metal-edge'], 0.85)) +
       circle(ccx, ccy, cr, sheen('metal'), { 'fill-opacity': 0.35 }) +
       text(ccx, ccy - 0.6, 'CR1220', 4.4, T['plastic-grey'], { 'font-weight': 600 }) +
-      text(ccx, ccy + 4.6, '3V', 4, T['plastic-grey']),
+      text(ccx, ccy + 4.6, '3V  +', 4, T['plastic-grey']),
   );
   s += text(ccx + cr + 1.5 * p, ccy + 1.5 * p, '+', 5, f.silk, { 'font-weight': 700 });
   // The crystal: a 2 x 6 mm can lying along the board, its two leads to pads at the left.

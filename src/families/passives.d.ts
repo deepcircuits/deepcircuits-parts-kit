@@ -2,4 +2,11 @@
 import type { PartsKit } from '../../project/generators/index.d.ts';
 export declare const batteryHolder: PartsKit['batteryHolder'];
 export declare const capacitor: PartsKit['capacitor'];
+export declare const cartridgeFuse: PartsKit['cartridgeFuse'];
+export declare const diode: PartsKit['diode'];
+export declare const inductor: PartsKit['inductor'];
+export declare const pinHeader: PartsKit['pinHeader'];
 export declare const resistor: PartsKit['resistor'];
+export declare const screwTerminal: PartsKit['screwTerminal'];
+export declare const snapBattery: PartsKit['snapBattery'];
+export declare const zenerDiode: PartsKit['zenerDiode'];

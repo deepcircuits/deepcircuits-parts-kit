@@ -2,20 +2,20 @@
 
 [Parts Kit](../README.md) › The catalog
 
-144 parts in ten families. The [gallery](https://deepcircuits.io/parts) shows every part and every generator's card.
+183 parts in ten families. The [gallery](https://deepcircuits.io/parts) shows every part and every generator's card.
 
 | Family | Parts |
 | --- | --- |
 | Boards (17) | Uno-, Nano- and Mega-class boards, Pico-class and RP2040 Nano-class boards, eight ESP32 dev boards (30- and 38-pin, C3, C5, C6, H2, S2, S3), two STM32 boards, the Blue Pill, Franzininho DIY |
 | Displays (16) | 16×2 and 20×4 character LCDs, three OLEDs, two TFTs, an 84×48 LCD, a 2.9″ e-paper, seven-segment and clock displays, 8×8 LED matrices and a chain of four, an 8×8 RGB matrix, a 16-LED ring |
-| Sensors (37) | Ultrasonic ranger, temperature and humidity, two pressure boards, an environment sensor (BME280 or BMP280), a time-of-flight sensor, a pulse oximeter, light, flame, sound, tilt and gas boards, IR receiver, NTC thermistor, PIR motion, accelerometer and gyro, pulse, DS18B20, LM35 and TMP36, resistive and capacitive soil moisture, water level, rain, IR obstacle and line tracking boards, voltage and current sensors, hall and linear hall, touch, vibration, digital temperature, photo interrupter and knock boards, a reed switch |
-| Inputs (11) | Two pushbuttons, rotary and slide potentiometers, slide switch, rotary encoder, joystick, 4×4 keypad, 8-way DIP switch, IR remote, rotary dialer |
+| Sensors (39) | Photoresistor, thermistor, ultrasonic ranger, temperature and humidity, two pressure boards, an environment sensor (BME280 or BMP280), a time-of-flight sensor, a pulse oximeter, light, flame, sound, tilt and gas boards, IR receiver, NTC thermistor, PIR motion, accelerometer and gyro, pulse, DS18B20, LM35 and TMP36, resistive and capacitive soil moisture, water level, rain, IR obstacle and line tracking boards, voltage and current sensors, hall and linear hall, touch, vibration, digital temperature, photo interrupter and knock boards, a reed switch |
+| Inputs (14) | Panel pushbutton, panel potentiometer, toggle switch, two pushbuttons, rotary and slide potentiometers, slide switch, rotary encoder, joystick, 4×4 keypad, 8-way DIP switch, IR remote, rotary dialer |
 | Outputs (17) | 5 mm LED, RGB LED, light bulb, LED bar graph, addressable LED and strip, piezo and active buzzers, servo, stepper, biaxial stepper and 28BYJ-48 geared stepper, DPDT relay, DC motor and TT gear motor, water pump, push-pull solenoid |
-| Modules (17) | Relay module, 2-, 4- and 8-channel relay modules, 3.3 V regulator module, breadboard power module, L298N motor driver, ULN2003 stepper driver board, load cell amplifier, microSD card, real-time clock, precision real-time clock, RFID reader, logic analyzer, multimeter, pixel meter, 16-channel analog multiplexer |
-| Chips (8) | NE555, 74HC595, 74HC165, NLSF595, ATtiny85, each in DIP, SOIC or TSSOP; transistors in TO-92 and TO-220; TO-220 voltage regulator |
-| Passives (4) | Resistor, battery holder, electrolytic and ceramic capacitors |
+| Modules (18) | A4988 stepper driver, relay module, 2-, 4- and 8-channel relay modules, 3.3 V regulator module, breadboard power module, L298N motor driver, ULN2003 stepper driver board, load cell amplifier, microSD card, real-time clock, precision real-time clock, RFID reader, logic analyzer, multimeter, pixel meter, 16-channel analog multiplexer |
+| Chips (28) | Dual LM358 and LM393 packages, CD4000 and 74HC logic, AS6C62256 SRAM, L293D motor driver, NE555, 74HC595, 74HC165, NLSF595, ATtiny85, each in DIP, SOIC or TSSOP; transistors in TO-92 and TO-220; TO-220 voltage regulator |
+| Passives (13) | Pin header, screw terminal block, film and tantalum capacitors, resistor, wire-wound inductor, silicon and Zener diodes, cartridge fuse, 9 V battery, battery holder, electrolytic and ceramic capacitors |
 | Breadboards (3) | Mini, half and full, in nine colours |
-| Symbols (14) | Eight logic gates, multiplexer, two D flip-flops, clock source, function generator, supply |
+| Symbols (18) | LM358 and LM393 sections, ground, DC current source, eight logic gates, multiplexer, two D flip-flops, clock source, function generator, supply |
 
 ## Listing parts
 
@@ -60,7 +60,7 @@ Pin names come from the part's data sheet or the printing on the board (`A` and 
 
 - `devBoardTemplate`: a board with your pin names.
 - `moduleTemplate` and `sensorModuleTemplate`: a breakout board with your chip or sensor.
-- `chipTemplate`: a DIP, SOIC or TSSOP chip with any even number of pins; `labels` prints other text than the pin names.
+- `chipTemplate`: a DIP (including 600 mil via `wide`), SOIC or TSSOP chip with any even number of pins; `labels` prints other text than the pin names.
 - and more.
 
 ```js

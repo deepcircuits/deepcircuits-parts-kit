@@ -7,7 +7,8 @@
 var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
 K.mount(root, K.solenoid(), { pins: true, scale: 2, caption: "released" });
-K.mount(root, K.solenoid({ position: 0.5 }), { scale: 2, caption: "half way" });
+K.mount(root, K.solenoid({ position: 0.5 }), { scale: 2, caption: "half travel" });
+K.mount(root, K.solenoid({ position: 0.8 }), { scale: 2, caption: "spring compressing" });
 K.mount(root, K.solenoid({ position: 1 }), { scale: 2, caption: "pulled in" });
 </script>
 </body>

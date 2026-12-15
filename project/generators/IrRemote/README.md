@@ -4,5 +4,5 @@ An infrared remote, the common 21-key handset from hobby kits: a `plastic-black`
 
 - Keys are `<g data-hook="key-<name>">` with `data-pressed`: `power`, `vol-up`, `func-stop`, `prev`, `play`, `next`, `down`, `vol-down`, `up`, `0`, `eq`, `st-rept`, `1` to `9`.
 - Provide `keys` to lay out another handset: rows of up to three `[name, legend]` pairs, top to bottom, with `null` for a gap. Each key is then `key-<name>`, and the handset is as tall as its rows.
-- Legends are print at `pin-label` size in `plastic-black` on the grey keys.
-- Keys are dark rubber with white legends (8px digits, 5.2px words) under a lens sheen; a pressed key goes black with its legend dimmed.
+- The stock handset uses a red power key, transport symbols, arrows and 13 px digits. Custom layouts keep the supplied legends.
+- Each cap sits in a dark recess. Pressing it lowers the face and removes its reflection.

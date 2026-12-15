@@ -4,3 +4,4 @@ The KY-040 rotary encoder module as photographed, at the size its dimension draw
 
 - The shaft is `<g data-hook="knob">` with `data-detent`, `data-cx`, `data-cy` and `data-angle`, turned 18° per detent (20 per turn), its flat showing the turn; the group spans the encoder's body, so a drag anywhere on the body turns it. The host animates its rotate transform. The shaft's top is `data-hook="cap"` with `data-pressed` for the push.
 - `pins` may rename the pins, and `labels` the print; the catalog's names are the default. `finish` recolours the board (`blue` for the blue boards).
+- The hex nut and collar stay fixed. The cut face and dark index rotate together, so opposite detents remain distinct.

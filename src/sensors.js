@@ -346,6 +346,12 @@ export function comparatorBoardTemplate(props) {
         rect(cx - micR + 0.4, mtop + 0.2, 2 * micR - 0.8, 0.9 * mm, T.cavity, { rx: 0.5 }) +
         rect(cx - micR, mtop + 1.1 * mm, 2 * micR, 0.5 * mm, T['metal-edge'], { 'fill-opacity': 0.6 }),
     );
+    // The reflection runs along the can between its rolled seams.
+    s += rect(cx - micR * 0.76, mtop + 1.6 * mm, micR * 0.34, micLen - 1.7 * mm, '#ffffff', { 'fill-opacity': 0.42 });
+    s += rect(cx + micR * 0.62, mtop + 1.6 * mm, micR * 0.33, micLen - 1.7 * mm, T['metal-edge'], {
+      'fill-opacity': 0.68,
+    });
+    s += line(cx - micR + 0.4, mbot - 1.15, cx + micR - 0.4, mbot - 1.15, T['metal-edge'], 0.8);
     s += rect(cx - micR, mtop, 2 * micR, micLen, sheen('metal'), { rx: 0.8, 'fill-opacity': 0.7 });
   } else if (element === 'ir-pair') {
     // The water-clear infrared LED and the black photodiode lying side by side along the board, domes past the end, each on its two legs.
@@ -530,9 +536,11 @@ export function comparatorBoardTemplate(props) {
           T['lens-white'],
           { 'fill-opacity': 0.9 },
         ) +
-        circle(tcx, tcy, dr, T['cap-stripe'], edge(T, T['metal-edge'], T['stroke-fine'])) +
-        line(tcx - dr * 0.7, tcy, tcx + dr * 0.7, tcy, T['metal-edge'], 0.7) +
-        line(tcx, tcy - dr * 0.7, tcx, tcy + dr * 0.7, T['metal-edge'], 0.7) +
+        circle(tcx, tcy, dr + 0.8, T['plastic-blue-edge']) +
+        circle(tcx, tcy, dr, T['plastic-white'], edge(T, T['metal-edge'], T['stroke-fine'])) +
+        circle(tcx, tcy, dr - 0.7, sheen('metal')) +
+        line(tcx - dr * 0.7, tcy, tcx + dr * 0.7, tcy, T['lead-edge'], 1.4) +
+        line(tcx, tcy - dr * 0.7, tcx, tcy + dr * 0.7, T['lead-edge'], 1.4) +
         text(tcx, ty + ts - 1.4, L.code, 4, T['lens-white'], { 'fill-opacity': 0.9 }),
     );
   // The LM393 in SOIC-8, its leads out to the sides.
@@ -690,11 +698,14 @@ function besideProbe(T, fin, f, element, part, label) {
     const x1 = pins[i];
     const y1 = hy + 1.27 * mm;
     const x2 = bx + part.link[i].x;
-    const y2 = part.link[i].y;
+    const y2 = part.link[i].y + 3;
+    // The jumper socket fits over the exposed end of the header pin.
+    s += rect(x2 - 3.8, y2 - 3.4, 7.6, 10, T['plastic-black'], { rx: 0.6, ...edge(T, T['plastic-grey'], 0.6) });
+    s += rect(x2 - 2.4, y2 + 3.5, 4.8, 1.25, T['metal-edge'], { rx: 0.3 });
     const sag = Math.max(y1, y2) + 9 * mm - i * 1.5 * mm;
     const d = `M${r2(x1)} ${r2(y1)}C${r2(x1)} ${r2(sag)} ${r2(x2)} ${r2(sag)} ${r2(x2)} ${r2(y2)}`;
     s +=
-      path(d, 'none', { stroke: T['plastic-black-edge'], 'stroke-width': 2.8, 'stroke-linecap': 'round' }) +
+      path(d, 'none', { stroke: T['metal-edge'], 'stroke-width': 3.2, 'stroke-linecap': 'round' }) +
       path(d, 'none', { stroke: color, 'stroke-width': 1.8, 'stroke-linecap': 'round' });
   });
   return art(
@@ -1535,10 +1546,23 @@ export function pirModule(props) {
       'stroke-opacity': 0.7,
     });
   let cuts = '';
-  for (let k = 0; k < 6; k++) {
-    const a = (k * Math.PI) / 3 + Math.PI / 6;
-    cuts += `M${r2(cx + Math.cos(a) * r * 0.52)} ${r2(cy + Math.sin(a) * r * 0.52)}L${r2(cx + Math.cos(a) * r * 0.98)} ${r2(cy + Math.sin(a) * r * 0.98)}`;
+  for (const [n, start, end, phase] of [
+    [8, 0.52, 0.8, 0.25],
+    [16, 0.8, 0.99, 0],
+  ]) {
+    for (let i = 0; i < n; i++) {
+      const a = ((i + phase) * Math.PI * 2) / n;
+      const dx = r * Math.cos(a),
+        dy = r * Math.sin(a);
+      cuts += `M${r2(cx + dx * start)} ${r2(cy + dy * start)}L${r2(cx + dx * end)} ${r2(cy + dy * end)}`;
+    }
   }
+  for (const radius of [0.15, 0.28, 0.4, 0.55, 0.82, 0.96])
+    s += circle(cx, cy, r * radius, 'none', {
+      stroke: T['plastic-white-edge'],
+      'stroke-width': 0.7,
+      'stroke-opacity': 0.7,
+    });
   s +=
     path(cuts, 'none', { stroke: T['plastic-white-edge'], 'stroke-width': T['stroke-fine'] }) +
     circle(cx, cy, 1.2, T['plastic-white-edge']);
@@ -1613,6 +1637,9 @@ export function gasModuleTemplate(props) {
   }
   s += path(mesh, 'none', { stroke: T['metal-edge'], 'stroke-width': 0.5, 'stroke-opacity': 0.75 });
   s += circle(cx, cy, rm, sheen('metal'), { 'fill-opacity': 0.55 });
+  s += circle(cx, cy, rm - 0.65, 'none', edge(T, T['metal-edge'], 1.3));
+  s += circle(cx, cy, rm - 1.7, 'none', edge(T, T.metal, 1.2));
+  s += circle(cx, cy, rm - 2.6, 'none', edge(T, T['lead-edge'], 0.55));
   s += text(cx, 9.9 * p, props.label || 'MQ-2', 4.6, f.silk, { 'font-weight': 600 });
   if (props.indicators) {
     const isz = 0.6 * p;
@@ -2324,7 +2351,7 @@ export function vl53l0xModule(props) {
     label: 'VL53L0X',
     pins: ['VCC', 'GND', 'SCL', 'SDA', 'GPIO1', 'XSHUT'],
     part: 'chip',
-    ic: 'qfn',
+    ic: 'tof',
     width: 25,
     height: 15,
     finish: finishOf(props, 'purple'),
@@ -2337,7 +2364,7 @@ export function max30102Module(props) {
     label: 'MAX30102',
     pins: ['VCC', 'GND', 'SCL', 'SDA', 'INT'],
     part: 'chip',
-    ic: 'lga',
+    ic: 'optical',
     width: 20,
     height: 15,
     finish: finishOf(props, 'purple'),

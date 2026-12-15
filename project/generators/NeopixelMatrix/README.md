@@ -4,3 +4,4 @@ A matrix of addressable pixels from its photograph (the 8 × 8 at 71 mm square):
 
 - Each pixel is a Neopixel with `data-hook="px-N"` in row-major order; the host fills them from the solved chain.
 - The board is `rows` by `cols` pixel pitches, so the pads in the first and last gaps are whole pitches apart on both axes.
+- Each pixel has its own fading halo. Repeated colours share one gradient definition.

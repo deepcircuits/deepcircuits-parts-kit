@@ -137,6 +137,39 @@ for (const [id, chain] of [
 }
 if (K.matrixLayout(K.drawPart('resistor')) !== undefined) fail('matrixLayout', 'returned layout for non-matrix');
 
+// A standalone image includes light spill, even if first drawn unlit.
+// Turning or flipping before export must move its pins by the same amount.
+const geometry = ({ width, height, pins }) => ({ width, height, pins });
+for (const [id, on] of [
+  ['led-5-mm', { on: true }],
+  ['rgb-led', { r: 1 }],
+  ['addressable-led', { b: 1 }],
+]) {
+  const art = K.drawPart(id, on);
+  const image = K.imageArtwork(art);
+  if (image.width <= art.width || image.height <= art.height || image !== K.imageArtwork(image))
+    fail(id, 'image must reserve room for light exactly once');
+  if (!isDeepStrictEqual(geometry(image), geometry(K.imageArtwork(K.drawPart(id)))))
+    fail(id, 'lighting the image moved its pins');
+  if (!decodeURIComponent(K.toDataUrl(art)).includes(`viewBox="0 0 ${image.width} ${image.height}"`))
+    fail(id, 'data URL lost the margins');
+  for (const transform of [
+    ...[1, 2, 3].map(turns => a => K.rotateArtwork(a, turns)),
+    ...['vertical', 'horizontal'].map(axis => a => K.flipArtwork(a, axis)),
+  ]) {
+    if (!isDeepStrictEqual(geometry(K.imageArtwork(transform(art))), geometry(transform(image))))
+      fail(id, 'image margins did not follow the transform');
+  }
+}
+
+for (const pixelShape of ['square', 'round']) {
+  const colors = ['rgb(255 1 11)', 'rgb(255 11 1)'];
+  const { svg } = K.ledStrip({ pixels: 2, colors, pixelShape });
+  const halos = new Set([...svg.matchAll(/fill="url\(#(pk-halo-[^)]+)\)"/g)].map(m => m[1]));
+  if (halos.size !== 2 || [...halos].some(id => !svg.includes(`<radialGradient id="${id}"`)))
+    fail(pixelShape, 'each lit pixel colour needs its own radial halo');
+}
+
 // 4. Scoped token mode (withTokenMode).
 K.setTokenMode('values');
 const varsArt = K.withTokenMode('vars', { prefix: 'kit-' }, () => K.resistor({ ohms: 220 }));

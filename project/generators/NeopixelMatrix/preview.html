@@ -8,7 +8,7 @@
 var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
 K.mount(root, K.neopixelMatrix({ colors: ["#ff0000", null, "#00ff00", null, "#0000ff"] }), { pins: true, scale: 1.3, caption: "8 x 8, 71 mm" });
-K.mount(root, K.neopixelMatrix({ rows: 4, cols: 4 }), { scale: 1.3, caption: "4 x 4, no holes" });
+K.mount(root, K.neopixelMatrix({ rows: 4, cols: 4, colors: Array.from({ length: 16 }, function (_, i) { return i % 5 === 0 ? "#22c55e" : null; }) }), { scale: 1.3, caption: "4 x 4, diagonal" });
 </script>
 </body>
 </html>

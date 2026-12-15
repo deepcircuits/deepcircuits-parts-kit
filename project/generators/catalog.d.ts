@@ -184,6 +184,10 @@ export interface PartOptionsById {
   "pressure-sensor-5-pin": {
     /** Board colour. Default "blue". */ finish?: "blue" | "green" | "teal" | "black" | "purple" | "white" | "red";
   };
+  /** Photoresistor: photoresistor. */
+  "photoresistor": Record<string, never>;
+  /** Thermistor: thermistor. */
+  "thermistor": Record<string, never>;
   /** Light sensor: lightSensor. */
   "light-sensor": {
     /** Lamps. */ indicators?: { /** Power LED. Default false. */ power?: boolean; /** Output LED. Default false. */ out?: boolean };
@@ -326,6 +330,19 @@ export interface PartOptionsById {
   "knock-sensor": {
     /** Board colour. Default "black". */ finish?: "blue" | "green" | "teal" | "black" | "purple" | "white" | "red";
   };
+  /** Panel pushbutton: panelButton. */
+  "panel-pushbutton": {
+    /** Pressed. Default false. */ pressed?: boolean;
+    /** Cap. Default "red". */ cap?: LensColor;
+  };
+  /** Panel potentiometer: panelPotentiometer. */
+  "panel-potentiometer": {
+    /** Position. 0 to 1. Default 0.5. */ position?: number;
+  };
+  /** Toggle switch: toggleSwitch. */
+  "toggle-switch": {
+    /** Common joins. Default 1. */ contact?: 1 | 3;
+  };
   /** Pushbutton: pushbutton {"size":12}. */
   "pushbutton": {
     /** Pressed. Default false. */ pressed?: boolean;
@@ -379,6 +396,7 @@ export interface PartOptionsById {
   };
   /** LED, 5 mm: led. */
   "led-5-mm": {
+    /** Burned out. Default false. */ failed?: boolean;
     /** Colour. Default "red". */ color?: LensColor;
     /** Lit. Default false. */ on?: boolean;
     /** Brightness. 0 to 1. Default 1. */ brightness?: number;
@@ -568,6 +586,48 @@ export interface PartOptionsById {
   "analog-multiplexer-16-channel": {
     /** Board colour. Default "purple". */ finish?: "blue" | "green" | "teal" | "black" | "purple" | "white" | "red";
   };
+  /** A4988 stepper driver: a4988Carrier. */
+  "a4988-stepper-driver": Record<string, never>;
+  /** Dual op-amp LM358: lm358Dip. */
+  "dual-op-amp-lm358": Record<string, never>;
+  /** Dual comparator LM393: lm393Dip. */
+  "dual-comparator-lm393": Record<string, never>;
+  /** Decade counter CD4017: cd4017. */
+  "decade-counter-cd4017": Record<string, never>;
+  /** Quad NAND CD4011: cd4011. */
+  "quad-nand-cd4011": Record<string, never>;
+  /** Dual D flip-flop CD4013: cd4013. */
+  "dual-d-flip-flop-cd4013": Record<string, never>;
+  /** BCD display driver CD4511: cd4511. */
+  "bcd-display-driver-cd4511": Record<string, never>;
+  /** Quad NAND 74HC00: hc00. */
+  "quad-nand-74hc00": Record<string, never>;
+  /** Quad NOR 74HC02: hc02. */
+  "quad-nor-74hc02": Record<string, never>;
+  /** Hex inverter 74HC04: hc04. */
+  "hex-inverter-74hc04": Record<string, never>;
+  /** Quad AND 74HC08: hc08. */
+  "quad-and-74hc08": Record<string, never>;
+  /** Schmitt inverter 74HC14: hc14. */
+  "schmitt-inverter-74hc14": Record<string, never>;
+  /** Quad OR 74HC32: hc32. */
+  "quad-or-74hc32": Record<string, never>;
+  /** Quad XOR 74HC86: hc86. */
+  "quad-xor-74hc86": Record<string, never>;
+  /** Four-bit adder 74HC283: hc283. */
+  "four-bit-adder-74hc283": Record<string, never>;
+  /** Binary counter 74HC161: hc161. */
+  "binary-counter-74hc161": Record<string, never>;
+  /** Four-bit register 74HC173: hc173. */
+  "four-bit-register-74hc173": Record<string, never>;
+  /** Decoder 74HC138: hc138. */
+  "decoder-74hc138": Record<string, never>;
+  /** SRAM AS6C62256: as6c62256. */
+  "sram-as6c62256": Record<string, never>;
+  /** Analog multiplexer 74HC4051: hc4051. */
+  "analog-multiplexer-74hc4051": Record<string, never>;
+  /** Motor driver L293D: l293d. */
+  "motor-driver-l293d": Record<string, never>;
   /** NE555 timer: ne555Timer. */
   "ne555-timer": {
     /** Package. Default "dip". */ package?: "dip" | "soic" | "tssop";
@@ -602,8 +662,27 @@ export interface PartOptionsById {
   "voltage-regulator-to-220": {
     /** Live layer. */ live?: { /** Heat. 0 to 1. Default 0. */ heat?: number };
   };
+  /** Film capacitor: capacitor {"kind":"film"}. */
+  "film-capacitor": {
+    /** Marking. */ marking?: string;
+  };
+  /** Tantalum capacitor: capacitor {"kind":"tantalum"}. */
+  "tantalum-capacitor": {
+    /** Marking. */ marking?: string;
+  };
+  /** Screw terminal block: screwTerminal. */
+  "screw-terminal-block": {
+    /** Positions. 2 to 8. Default 2. */ ways?: number;
+  };
+  /** Pin header: pinHeader. */
+  "pin-header": {
+    /** Positions. 2 to 20. Default 4. */ ways?: number;
+  };
   /** Resistor: resistor. */
   "resistor": {
+    /** Power rating. Default 0.25. */ watts?: 0.125 | 0.25 | 0.5;
+    /** Construction. Default "carbon". */ film?: "carbon" | "metal";
+    /** Burned out. Default false. */ failed?: boolean;
     /** Resistance. Default 1000. */ ohms?: number;
     /** Tolerance. Default 5. */ tolerance?: 5 | 10;
     /** Lead spacing. 3 to 12 pitches. Default 4. */ span?: number;
@@ -611,10 +690,28 @@ export interface PartOptionsById {
   };
   /** Battery holder: batteryHolder. */
   "battery-holder": {
-    /** Cells. Default "4xAA". */ cells?: "2xAA" | "4xAA" | "6xAA" | "2x18650" | "CR2032";
+    /** Open-circuit voltage. */ voltage?: number;
+    /** Cells. Default "4xAA". */ cells?: "2xAA" | "4xAA" | "6xAA" | "2xAA-NiMH" | "4xAA-NiMH" | "6xAA-NiMH" | "2x18650" | "CR2032" | "CR2025";
   };
   /** Electrolytic capacitor: capacitor {"kind":"electrolytic"}. */
-  "electrolytic-capacitor": Record<string, never>;
+  "electrolytic-capacitor": {
+    /** Case diameter. Default 5. */ diameter?: 5 | 8;
+    /** Marking. */ marking?: string;
+  };
+  /** Silicon diode: diode. */
+  "silicon-diode": Record<string, never>;
+  /** Zener diode: zenerDiode. */
+  "zener-diode": Record<string, never>;
+  /** Wire-wound inductor: inductor. */
+  "wire-wound-inductor": Record<string, never>;
+  /** Cartridge fuse: cartridgeFuse. */
+  "cartridge-fuse": {
+    /** Blown. Default false. */ blown?: boolean;
+  };
+  /** Snap battery, 9 V: snapBattery. */
+  "snap-battery-9-v": {
+    /** Voltage. Default 9. */ voltage?: number;
+  };
   /** Ceramic capacitor: capacitor {"kind":"ceramic"}. */
   "ceramic-capacitor": {
     /** Value code. Default "104". */ code?: string;
@@ -678,6 +775,14 @@ export interface PartOptionsById {
     /** Wave. Default "sine". */ wave?: "sine" | "triangle" | "square";
     /** Label. Default "FG". */ label?: string;
   };
+  /** Ground: groundSymbol. */
+  "ground": Record<string, never>;
+  /** DC current source: currentSource. */
+  "dc-current-source": Record<string, never>;
+  /** LM358 op-amp section: opAmp. */
+  "lm358-op-amp-section": Record<string, never>;
+  /** LM393 comparator section: comparator. */
+  "lm393-comparator-section": Record<string, never>;
   /** Supply: supplySymbol. */
   "supply": {
     /** Voltage. 0 to 48 V. */ voltage?: number;

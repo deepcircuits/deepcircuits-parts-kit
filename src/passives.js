@@ -19,6 +19,7 @@ import {
   text,
   tokens,
 } from './core.js';
+import { BATTERY_HOLDERS } from './batteries.js';
 import { wire } from './pieces.js';
 
 function wirePath(d) {
@@ -38,14 +39,7 @@ function wirePath(d) {
     })
   );
 }
-/** Two translucent overlays that give a cylinder its volume: a light along the top or left, a shade along the bottom or right. */
-function shadeH(x, y, w, h) {
-  const T = tokens();
-  return (
-    rect(x + 0.6, y + h * 0.1, w - 1.2, h * 0.18, '#ffffff', { rx: h * 0.09, 'fill-opacity': T['opacity-light'] }) +
-    rect(x + 0.6, y + h * 0.74, w - 1.2, h * 0.2, '#000000', { rx: h * 0.1, 'fill-opacity': T['opacity-shade'] })
-  );
-}
+/** Light on the left of a vertical cylinder, shade on the right. */
 function shadeV(x, y, w, h) {
   const T = tokens();
   return (
@@ -93,11 +87,14 @@ export function formatOhms(ohms) {
 /**
  * A quarter-watt axial resistor lying flat, legs `span` pitches apart (4
  * unless given, at least 3, as the leads are bent): the dog-bone body
- * (wider end caps on a narrower middle), four bands on the middle, and
- * light and shade along the cylinder. value in ohms.
+ * (wider end caps on a narrower middle), four bands on the middle (one
+ * black band for a zero-ohm jumper), and light and shade along the cylinder.
  */
 export function resistor(props) {
-  const span = Math.max(3, Math.round(Number(props && props.span) || 4));
+  const watts = props?.watts;
+  // Representative axial body lengths. Keep the four-band pattern proportional.
+  const length = watts === 0.5 ? 9 : watts === 0.125 ? 3.6 : 6.3;
+  const span = Math.max(watts === 0.5 ? 5 : 3, Math.round(Number(props?.span) || 4));
   const T = tokens();
   const p = T.pitch;
   const w = span * p;
@@ -106,29 +103,36 @@ export function resistor(props) {
   let s = '';
   const value = props && props.ohms !== undefined ? props.ohms : 1000;
   s += wire(0, y, w, y);
-  const mm = p / 2.54;
+  const mm = (p / 2.54) * (length / 6.3);
   const bx = (w - 6.3 * mm) / 2;
   const bw = 6.3 * mm;
-  const mh = 2.1 * mm;
-  const capW = 1.3 * mm;
-  const capH = 2.5 * mm;
-  const midX = bx + capW;
-  const midW = bw - 2 * capW;
-  const bodyEdge = edge(T, T['resistor-body-edge'], T['stroke-detail']);
+  // Millimetres along the body and above/below its axis. One continuous outline
+  // keeps the enamel and the heat wash together through both rounded shoulders.
+  const at = (x, dy) => `${r2(bx + x * mm)} ${r2(y + dy * mm)}`;
+  const outline = [
+    `M${at(0, 0)} Q${at(0, -1.25)} ${at(0.65, -1.25)}`,
+    `C${at(1, -1.25)} ${at(1, -1.05)} ${at(1.3, -1.05)} H${r2(bx + 5 * mm)}`,
+    `C${at(5.3, -1.05)} ${at(5.3, -1.25)} ${at(5.65, -1.25)} Q${at(6.3, -1.25)} ${at(6.3, 0)}`,
+    `Q${at(6.3, 1.25)} ${at(5.65, 1.25)} C${at(5.3, 1.25)} ${at(5.3, 1.05)} ${at(5, 1.05)}`,
+    `H${r2(bx + 1.3 * mm)} C${at(1, 1.05)} ${at(1, 1.25)} ${at(0.65, 1.25)}`,
+    `Q${at(0, 1.25)} ${at(0, 0)}Z`,
+  ].join(' ');
   s += tag(
     'body',
-    rect(midX - 1, y - mh / 2, midW + 2, mh, T['resistor-body'], bodyEdge) +
-      rect(bx, y - capH / 2, capW, capH, T['resistor-body'], Object.assign({ rx: capW * 0.45 }, bodyEdge)) +
-      rect(bx + bw - capW, y - capH / 2, capW, capH, T['resistor-body'], Object.assign({ rx: capW * 0.45 }, bodyEdge)),
+    path(
+      outline,
+      props?.film === 'metal' ? T['pcb-blue'] : T['resistor-body'],
+      edge(T, T['resistor-body-edge'], T['stroke-detail']),
+    ),
   );
-  // The bands read left to right: first digit, second digit, multiplier, then the tolerance band after a wider gap, as the code is read.
-  const bands = resistorBands(value, props && props.tolerance);
-  const bandW = 0.62 * mm;
-  const gap = 0.42 * mm;
-  const x0 = bx + 1.14 * mm;
-  const xs = [x0, x0 + bandW + gap, x0 + 2 * (bandW + gap), x0 + 3 * bandW + 2 * gap + 0.7 * mm];
+  // A zero-ohm jumper has one central black band. Otherwise leave a wider gap before the tolerance.
+  const jumper = Number(value) === 0;
+  const bands = jumper ? ['band-black'] : resistorBands(value, props && props.tolerance);
+  const bandW = 0.58 * mm;
+  const positions = jumper ? [3.15] : [1.58, 2.54, 3.5, 4.72];
+  const mh = 2.1 * mm;
   bands.forEach((name, i) => {
-    s += rect(xs[i], y - mh / 2 + 0.3, bandW, mh - 0.6, T[name], {
+    s += rect(bx + positions[i] * mm - bandW / 2, y - mh / 2 + 0.3, bandW, mh - 0.6, T[name], {
       'data-band': i + 1,
       stroke:
         name === 'band-white' || name === 'band-yellow' || name === 'band-gold' || name === 'band-silver'
@@ -137,18 +141,51 @@ export function resistor(props) {
       'stroke-width': T['stroke-fine'],
     });
   });
-  const live = (props && props.live) || {};
-  const heat = Math.max(0, Math.min(1, Number(live.heat) || 0));
-  s += rect(bx, y - capH / 2, bw, capH, T['band-red'], {
+  const live = props?.failed ? {} : props?.live || {};
+  const heat = props?.failed ? 0 : Math.max(0, Math.min(1, Number(live.heat) || 0));
+  s += path(outline, T['band-red'], {
     'data-hook': 'heat',
     'data-live': 'heat',
-    rx: capW * 0.45,
     'fill-opacity': r2(T['opacity-heat'] * heat),
   });
-  s += shadeH(bx, y - capH / 2, bw, capH);
+  // Follow the raised ends with the same bench light as the cylindrical middle.
+  const stripe = (side, ink, opacity) => {
+    const point = (x, dy) => at(x, side * dy);
+    return path(
+      `M${point(0.32, 0.63)} Q${point(0.52, 0.99)} ${point(0.94, 0.79)} L${point(1.3, 0.68)}` +
+        ` L${point(5, 0.68)} L${point(5.36, 0.79)} Q${point(5.78, 0.99)} ${point(5.98, 0.63)}`,
+      'none',
+      { stroke: ink, 'stroke-width': 0.34 * mm, 'stroke-linecap': 'round', 'stroke-opacity': opacity },
+    );
+  };
+  s += stripe(-1, '#ffffff', T['opacity-light']) + stripe(1, '#000000', T['opacity-shade']);
+  if (props?.failed) {
+    // Scorch the coating across the centre, leaving both end bands visible.
+    const centre = w / 2;
+    s += el('ellipse', {
+      cx: centre,
+      cy: y,
+      rx: 2.6 * mm,
+      ry: 1.06 * mm,
+      fill: sheen('glow', T['band-brown']),
+      'data-damage': 'scorch',
+    });
+    s += el('ellipse', { cx: centre, cy: y, rx: 1.45 * mm, ry: mm, fill: sheen('glow', T['chip-edge']) });
+    s += path(`M${at(2.9, -0.96)}L${at(3.28, -0.4)}L${at(3, 0.16)}L${at(3.34, 0.45)}L${at(3.1, 0.92)}`, 'none', {
+      stroke: T['chip-edge'],
+      'stroke-width': 0.21 * mm,
+    });
+    for (const [x, dy] of [
+      [2.7, 0.5],
+      [3.74, -0.44],
+      [3.65, 0.55],
+      [2.45, -0.12],
+    ])
+      s += circle(bx + x * mm, y + dy * mm, 0.08 * mm, T['chip-edge']);
+  }
   s += flow(0, y, bx, y, live.flow, 'flow-1') + flow(bx + bw, y, w, y, live.flow, 'flow-2');
   if (live.probe) s += probe(live.probe === '2' ? w : 0, y);
-  return art(w, h, `${formatOhms(value)} resistor${heat > 0.8 ? ', hot' : ''}`, s, [
+  return art(w, h, `${formatOhms(value)} resistor${props?.failed ? ', burned out' : heat > 0.8 ? ', hot' : ''}`, s, [
     { name: '1', x: 0, y },
     { name: '2', x: w, y },
   ]);
@@ -171,6 +208,13 @@ function flange(T, x0, x1, y, h, fill, opacity, flatLeft) {
   return s;
 }
 
+// The widest bloom has a radius of three dome radii. Reserve it even when
+// unlit so swapping image files never moves a pin. Leave room for the feet.
+function ledPadding(r, top, cx) {
+  const side = Math.ceil(3 * r - cx);
+  return [Math.ceil(3 * r - (top + r + 1.5)), side, 2, side];
+}
+
 /**
  * A 5 mm LED standing on the bench, seen from the front, at the real
  * part's size: a 5 mm dome, 8.6 mm from the flange to the top, a 5.8 mm
@@ -187,7 +231,7 @@ export function led(props) {
   const w = 3.2 * p;
   const h = 6.2 * p;
   const color = lensColor(T, props.color || 'red');
-  const on = !!props.on;
+  const on = !!props.on && !props.failed;
   const b = on ? (props.brightness === undefined ? 1 : Math.max(0, Math.min(1, props.brightness))) : 0;
   const L = shine(b);
   let s = '';
@@ -334,19 +378,35 @@ export function led(props) {
         'fill-opacity': r2(L.bloom),
       });
   }
+  if (props.failed) {
+    s += circle(barC, cupTop, 5, sheen('glow', T['band-brown']), { 'fill-opacity': 0.8, 'data-damage': 'die' });
+    s +=
+      circle(barC, cupTop, 2, T['band-black']) +
+      path(`M${r2(barC)} ${r2(cupTop)}l2 -3 -0.65 -1.2 2 -1.8`, 'none', {
+        stroke: T['chip-edge'],
+        'stroke-width': 0.8,
+      });
+  }
   s += path(dome, sheen('dome'), { 'fill-opacity': on ? 0.7 : 0.8 });
   s += path(dome, 'none', { stroke: T['plastic-grey-edge'], 'stroke-width': T['stroke-fine'], 'stroke-opacity': 0.8 });
   // The flange sits under the dome, a little wider on the anode side; the flat on the cathode side brings it flush with the dome there.
   const fx0 = toC > 0 ? x0 - 0.4 * mm : x0;
   const fx1 = toC > 0 ? x1 : x1 + 0.4 * mm;
   s += flange(T, fx0, fx1, base, flangeH, color, on ? r2(0.6 + 0.4 * L.lens) : 0.6, toC < 0);
-  const live = props.live || {};
+  const live = props.failed ? {} : props.live || {};
   s += flow(xa, h, xa, legTop + 1, live.flow, 'flow-a') + flow(xc, legTop + 1, xc, h, live.flow, 'flow-c');
   if (live.probe) s += probe(live.probe === 'K' || live.probe === 'C' ? xc : xa, h);
-  return art(w, h, `${props.color || 'red'} LED${on ? ', lit' : ''}`, s, [
-    { name: 'A', x: xa, y: h },
-    { name: 'K', x: xc, y: h },
-  ]);
+  return art(
+    w,
+    h,
+    `${props.color || 'red'} LED${props.failed ? ', burned out' : on ? ', lit' : ''}`,
+    s,
+    [
+      { name: 'A', role: 'anode', aliases: ['Anode'], polarity: 'positive', x: xa, y: h },
+      { name: 'K', role: 'cathode', aliases: ['Cathode'], polarity: 'negative', x: xc, y: h },
+    ],
+    ledPadding(r, top, cx),
+  );
 }
 
 /** Two #rrggbb colours mixed, t from 0 (all a) to 1 (all b). */
@@ -578,15 +638,18 @@ export function lightBulb(props) {
  * legs one pitch apart.
  */
 export function capacitor(props) {
+  // Lead pitch is independent of case diameter.
   props = props || {};
   const T = tokens();
   const p = T.pitch;
   const mm = p / 2.54;
+  if (props.kind === 'film' || props.kind === 'tantalum') return dippedCapacitor(props);
   const kind = props.kind === 'ceramic' ? 'ceramic' : 'electrolytic';
-  const w = 2 * p;
+  const large = kind === 'electrolytic' && props.diameter === 8;
+  const w = (large ? 3.4 : 2) * p;
   let s = '';
-  const xa = 0.5 * p;
-  const xc = 1.5 * p;
+  const xa = w / 2 - p / 2;
+  const xc = w / 2 + p / 2;
   if (kind === 'ceramic') {
     const h = 4 * p;
     const cx = p;
@@ -614,17 +677,17 @@ export function capacitor(props) {
       'fill-opacity': 0.3,
       transform: `rotate(-25 ${r2(cx - r * 0.3)} ${r2(cy - r * 0.35)})`,
     });
-    s += text(cx, cy + 1.6, props.code || '104', PIN_LABEL, T['plastic-black-edge']);
-    return art(w, h, `ceramic capacitor ${props.code || '104'}`, s, [
+    if (props.code !== '') s += text(cx, cy + 1.6, props.code || '104', PIN_LABEL, T['plastic-black-edge']);
+    return art(w, h, props.code === '' ? 'Ceramic capacitor' : `ceramic capacitor ${props.code || '104'}`, s, [
       { name: '1', x: xa, y: h },
       { name: '2', x: xc, y: h },
     ]);
   }
-  const hh = 6 * p;
-  const cw = 5 * mm;
+  const hh = (large ? 7 : 6) * p;
+  const cw = (large ? 8 : 5) * mm;
   const x0 = (w - cw) / 2;
   const top = 1.2;
-  const bottom = top + 11 * mm;
+  const bottom = top + (large ? 12 : 11) * mm;
   s += wire(xa, bottom - 0.6, xa, hh) + wire(xc, bottom - 0.6, xc, hh);
   s += tag(
     'body',
@@ -645,7 +708,13 @@ export function capacitor(props) {
   s += rect(x0 + 1.2, top + 2.4, cw - 2.4, 0.6, '#ffffff', { 'fill-opacity': 0.25 });
   s += rect(x0, bottom - 2.6, cw, 2.6, '#000000', { rx: 1.5, 'fill-opacity': 0.25 });
   s += shadeV(x0, top + 3.2, cw, bottom - top - 6);
-  s += text(x0 + cw * 0.3, top + (bottom - top) * 0.6, '+', 5.6, T['cap-stripe'], { 'font-weight': 700 });
+  s += text(x0 + cw * 0.3, top + (bottom - top) * (props.marking ? 0.75 : 0.6), '+', 5.6, T['cap-stripe'], {
+    'font-weight': 700,
+  });
+  if (props.marking)
+    s += text(x0 + cw * 0.36, top + 13, String(props.marking).slice(0, 6), 4.5, T['cap-stripe'], {
+      transform: `rotate(-90 ${r2(x0 + cw * 0.36)} ${r2(top + 13)})`,
+    });
   return art(w, hh, 'electrolytic capacitor', s, [
     { name: '+', x: xa, y: hh },
     { name: '-', x: xc, y: hh },
@@ -664,11 +733,13 @@ export function buzzer(props) {
   const cy = 2.5 * p;
   const r = 6 * mm;
   let s = '';
-  const legTop = cy + r - 2;
+  const legTop = cy + r / 2;
   s += wire(p, legTop, p, h) + wire(4 * p, legTop, 4 * p, h);
   s += tag('body', circle(cx, cy, r, T['plastic-black'], edge(T, T['plastic-black-edge'])));
-  s += circle(cx, cy, r * 0.86, '#000000', { 'fill-opacity': 0.35 });
-  s += circle(cx, cy, r * 0.86, 'none', { stroke: '#ffffff', 'stroke-width': 0.5, 'stroke-opacity': 0.12 });
+  // A rolled rim surrounds the inset cap. The sound port sits down inside it.
+  s += circle(cx, cy, r - 1.2, T['plastic-grey-edge'], edge(T, T['plastic-grey'], 0.65));
+  s += circle(cx, cy + 0.5, r - 2.4, T['plastic-black'], edge(T, T['plastic-black-edge']));
+  s += circle(cx, cy, r - 3, sheen('lens'), { 'fill-opacity': 0.32 });
   if (props.sealed)
     s += tag(
       'seal',
@@ -680,15 +751,21 @@ export function buzzer(props) {
         }),
     );
   else {
-    s += circle(cx, cy, r * 0.5, T['plastic-black'], edge(T, T['plastic-black-edge'], T['stroke-fine']));
-    s += circle(cx, cy, 1.1 * mm, T.cavity);
+    s += circle(cx, cy, r * 0.42, T['plastic-black'], edge(T, T['plastic-grey-edge'], 0.7));
+    s += circle(cx, cy, 1.45 * mm, T['plastic-black-edge'], edge(T, T['plastic-grey'], 0.6));
+    s += circle(cx, cy + 0.65, 1.1 * mm, T.cavity);
+    s += path(`M${r2(cx - 3)} ${r2(cy + 2)}q3 3 6 0`, 'none', {
+      stroke: T.brass,
+      'stroke-width': 0.7,
+      'stroke-opacity': 0.6,
+    });
   }
   s += path(
     `M${r2(cx - r * 0.72)} ${r2(cy - r * 0.3)}A${r2(r * 0.78)} ${r2(r * 0.78)} 0 0 1 ${r2(cx - r * 0.3)} ${r2(cy - r * 0.72)}`,
     'none',
     { stroke: '#ffffff', 'stroke-width': 1.3, 'stroke-linecap': 'round', 'stroke-opacity': 0.2 },
   );
-  s += text(cx - r * 0.64, cy + r * 0.62, '+', 5, T['chip-print']);
+  s += text(cx - r * 0.56, cy + r * 0.65, '+', 8, T['chip-print'], { 'font-weight': 700 });
   const live = props.live || {};
   s += flow(p, h, p, legTop, live.flow, 'flow-1') + flow(4 * p, legTop, 4 * p, h, live.flow, 'flow-2');
   if (live.probe) s += probe(live.probe === '-' || live.probe === '2' ? 4 * p : p, h);
@@ -837,20 +914,12 @@ export function rgbLed(props) {
     xs.map((x, i) => {
       return { name: names[i], x, y: legEnd(i) };
     }),
+    ledPadding(r, top, cx),
   );
 }
 
-/** Each holder: its cells, their diameter and length in mm, and what the label prints. */
-const HOLDERS = {
-  '2xAA': { cells: 2, d: 14.5, l: 50.5, label: '2 × AA  3V' },
-  '4xAA': { cells: 4, d: 14.5, l: 50.5, label: '4 × AA  6V' },
-  '6xAA': { cells: 6, d: 14.5, l: 50.5, label: '6 × AA  9V' },
-  '2x18650': { cells: 2, d: 18.6, l: 65, label: '2 × 18650  7.4V' },
-  CR2032: { cells: 1, d: 20, l: 3.2, label: 'CR2032  3V' },
-};
-
 /** A cylindrical cell lying in its holder from above, its axis along y, + at the top when `up`. */
-function cylinderCell(T, x, y, w, h, up, wrap) {
+function cylinderCell(T, x, y, w, h, up, wrap, rechargeable) {
   const nub = Math.min(w * 0.4, 5.5 * (T.pitch / 2.54));
   const nubH = 1.2 * (T.pitch / 2.54);
   const top = up ? y + nubH : y;
@@ -865,37 +934,58 @@ function cylinderCell(T, x, y, w, h, up, wrap) {
     edge(T, T['metal-edge'], T['stroke-fine']),
   );
   s += rect(x, top, w, bodyH, T[wrap], Object.assign({ rx: w * 0.12 }, edge(T, T['plastic-black-edge'])));
-  // The wrap's band, the metal ring at the + end and the bench light down the cell's left side.
-  s += rect(x + 0.4, top + bodyH * 0.3, w - 0.8, bodyH * 0.4, T['plastic-black'], { 'fill-opacity': 0.35 });
-  s += rect(x + 0.4, up ? top + 0.4 : top + bodyH - 2.2, w - 0.8, 1.8, T.metal, { rx: 0.6, 'fill-opacity': 0.8 });
-  s += rect(x + w * 0.14, top + 1.2, w * 0.16, bodyH - 2.4, '#ffffff', {
-    rx: w * 0.08,
-    'fill-opacity': T['opacity-light'],
-  });
-  s += rect(x + w * 0.72, top + 1.2, w * 0.18, bodyH - 2.4, '#000000', {
-    rx: w * 0.09,
-    'fill-opacity': T['opacity-shade'],
-  });
-  s += text(x + w / 2, up ? top + bodyH * 0.2 + 2 : top + bodyH * 0.8 + 2, up ? '+' : '−', 5.6, T['chip-print'], {
+  // A dark shoulder at the positive end, rolled metal rims and the
+  // reflection along the length of the wrapper follow the cell orientation.
+  const shoulder = bodyH * 0.24;
+  const bandY = up ? top + shoulder : top + bodyH - shoulder;
+  const mid = x + w / 2;
+  s += rect(x + 0.5, up ? top + 2 : bandY, w - 1, shoulder - 2, T['plastic-black'], { rx: 2, 'fill-opacity': 0.48 });
+  s += rect(x + 0.5, bandY - 1, w - 1, 2, T.brass);
+  for (const dy of [0, bodyH - 3]) {
+    s += rect(x + 2, top + dy, w - 4, 3, T.metal, { rx: 1 });
+    s += rect(x + 2, top + dy, w - 4, 3, sheen('metal'), { rx: 1 });
+  }
+  for (const [left, span, paint, opacity] of [
+    [0.025, 0.08, '#000000', 0.16],
+    [0.14, 0.24, '#ffffff', 0.11],
+    [0.19, 0.08, '#ffffff', 0.24],
+    [0.67, 0.3, '#000000', 0.12],
+    [0.82, 0.15, '#000000', 0.2],
+  ])
+    s += rect(x + w * left, top + 2, w * span, bodyH - 4, paint, { rx: 2, 'fill-opacity': opacity });
+  for (const positive of [true, false]) {
+    const markY = top + bodyH * (positive === up ? 0.12 : 0.88);
+    s += text(mid, markY + w * 0.115, positive ? '+' : '−', w * 0.36, T['chip-print'], { 'font-weight': 700 });
+  }
+  s += text(mid, top + bodyH / 2 + 3, w > (16 * T.pitch) / 2.54 ? '18650' : 'AA', w * 0.21, T['chip-print'], {
     'font-weight': 700,
   });
+  if (rechargeable) s += text(mid, top + bodyH / 2 + 14, 'NiMH', 6.5, T['chip-print']);
   return s;
 }
 
-/** One insulated lead from (x, y0) up to its pin at (x, y1): the coloured insulation, then the tinned end. */
-function lead(T, x, y0, y1, colour) {
+/** Route the insulation from the tinned leg to the strain relief at (anchor, y0).
+ * Only the straight pin is a leg. Check curved wire separation along the paths in checks/gallery.mjs. */
+function lead(T, x, y0, y1, colour, anchor) {
   const tin = y1 + 0.9 * T.pitch;
+  // Stagger the bends so both wires remain visible at the round holder.
+  const bend = (x === T.pitch ? 0.69 : 0.31) * (y0 - tin) + tin;
+  const d =
+    anchor === x
+      ? `M${r2(x)} ${r2(tin)}V${r2(y0)}`
+      : `M${r2(x)} ${r2(tin)}Q${r2(x)} ${r2(bend)} ${r2(x + 7)} ${r2(bend)}H${r2(anchor - 7)}Q${r2(anchor)} ${r2(bend)} ${r2(anchor)} ${r2(y0)}`;
+  const insulation = (stroke, width) => path(d, 'none', { stroke, 'stroke-width': width, 'stroke-linecap': 'round' });
   return (
-    line(x, y0, x, tin, T[`${colour}-edge`], T['leg-width'] + 1.4) +
-    line(x, y0, x, tin, T[colour], T['leg-width'] + 0.4) +
-    wire(x, tin, x, y1)
+    insulation(T['metal-edge'], T['leg-width'] + 1.5) +
+    insulation(T[colour], T['leg-width'] + 0.4) +
+    tag('leg', wire(x, tin, x, y1))
   );
 }
 
 /**
  * A battery holder from above at its true size, with its red and black leads ending in two pins: AA cells side by
- * side in a black tray (`cells` '2xAA', '4xAA' or '6xAA'), two 18650 cells ('2x18650'), or a CR2032 coin cell in its
- * round holder ('CR2032'). The cells sit in series, each turned against its neighbour, with the springs at the
+ * side in a black tray (`cells` '2xAA', '4xAA' or '6xAA'), two 18650 cells ('2x18650'), or a CR2025 or CR2032 coin cell in its
+ * round holder. Append -NiMH to an AA id for rechargeable cells. A voltage override changes only the label. The cells sit in series, each turned against its neighbour, with the springs at the
  * negative ends. Whatever the holder, the leads leave its top edge and end one and two pitches from the left at the
  * top edge, + (red) first, so a host can change the holder without moving a pin. The 4 × AA holder is the default.
  */
@@ -904,13 +994,16 @@ export function batteryHolder(props) {
   const T = tokens();
   const p = T.pitch;
   const mm = p / 2.54;
-  const kind = HOLDERS[props.cells] ? props.cells : '4xAA';
-  const spec = HOLDERS[kind];
+  const kind = Object.hasOwn(BATTERY_HOLDERS, props.cells) ? props.cells : '4xAA';
+  const spec = BATTERY_HOLDERS[kind];
+  const voltage = Number.isFinite(props.voltage) ? props.voltage : spec.voltage;
+  const rating = `${spec.label}  ${voltage}V`;
+  const coin = spec.cells === 1;
   const trayTop = 3 * p;
   let s = '';
   let w;
   let h;
-  if (kind === 'CR2032') {
+  if (coin) {
     // The round holder: a black ring round the cell with its two solder tabs, the leads from the + tab at the top.
     const r = 12 * mm;
     w = Math.max(3 * p, 2 * r + 2 * p);
@@ -932,8 +1025,15 @@ export function batteryHolder(props) {
     s += circle(cx, cy, (spec.d / 2) * mm, T.metal, edge(T, T['metal-edge']));
     s += circle(cx, cy, (spec.d / 2) * mm, sheen('metal'), { 'fill-opacity': 0.6 });
     s += circle(cx, cy, (spec.d / 2 - 1.2) * mm, 'none', { stroke: T['metal-edge'], 'stroke-width': T['stroke-fine'] });
-    s += text(cx, cy - 1, 'CR2032', 5, T['plastic-grey'], { 'font-weight': 600 });
-    s += text(cx, cy + 6, '3V  +', 4.4, T['plastic-grey']);
+    s += text(cx, cy - 1, spec.label, 5, T['plastic-grey'], { 'font-weight': 600 });
+    s += text(
+      cx,
+      cy + 6,
+      `${voltage}V  +`,
+      4.4,
+      T['plastic-grey'],
+      String(voltage).length > 7 ? { textLength: 36, lengthAdjust: 'spacingAndGlyphs' } : {},
+    );
     // The + clip across the cell to the top tab.
     s += rect(
       cx - 2 * mm,
@@ -963,7 +1063,7 @@ export function batteryHolder(props) {
       ),
     );
     s += bevel(T, 0.4, trayTop, w - 0.8, trayH, 1.6, 1.6 * mm);
-    const wrap = spec.d > 15 ? 'plastic-blue' : 'pcb-teal';
+    const wrap = spec.d > 15 ? 'plastic-blue' : spec.chemistry === 'NiMH' ? 'pcb-green' : 'pcb-teal';
     for (let i = 0; i < spec.cells; i++) {
       const x = wall + i * pitch + 0.4 * mm;
       const y = trayTop + wall + contact;
@@ -975,27 +1075,73 @@ export function batteryHolder(props) {
         'fill-opacity': 0.3,
       });
       const springY = up ? y + spec.l * mm : trayTop + wall;
-      for (let k = 0; k < 4; k++)
-        s += line(
-          x + cellW * 0.25,
-          springY + (k + 0.5) * (contact / 4),
-          x + cellW * 0.75,
-          springY + (k + 0.9) * (contact / 4),
-          T.metal,
-          0.8,
-        );
+      const mx = x + cellW / 2;
+      // Show the return side of each spring behind the bright front coil.
+      for (let k = 0; k < 4; k++) {
+        const a = cellW * (0.19 + 0.035 * (up ? k : 3 - k));
+        const sy = springY + (k * contact) / 4;
+        s += line(mx + a, sy, mx - a, sy + contact / 8, T['metal-edge'], 1.4);
+        s += line(mx - a, sy + contact / 8, mx + a, sy + contact / 4, T.metal, 1.8);
+      }
       const plateY = up ? trayTop + wall + contact - 1.2 : y + spec.l * mm + 0.2;
       s += rect(x + cellW * 0.2, plateY, cellW * 0.6, 1.0, T.metal, { rx: 0.3 });
-      s += cylinderCell(T, x, y, cellW, spec.l * mm, up, wrap);
+      s += cylinderCell(T, x, y, cellW, spec.l * mm, up, wrap, spec.chemistry === 'NiMH');
     }
-    // The tray's print along the bottom wall.
-    s += text(w / 2, h - wall - 0.8, spec.label, 4.4, T['plastic-grey']);
+    // Centre the rating on the bottom lip, clear of the springs.
+    s += text(
+      w / 2,
+      h - 1.5,
+      rating,
+      4.4,
+      T.metal,
+      rating.length * 3 > w - 10 ? { textLength: w - 10, lengthAdjust: 'spacingAndGlyphs' } : {},
+    );
   }
   // The leads: red from +, black from -, both up from the tray's top edge to the pins.
-  s += tag('leg', lead(T, p, trayTop + 1.5, 0, 'plastic-red'));
-  s += tag('leg', lead(T, 2 * p, trayTop + 1.5, 0, 'plastic-black'));
-  return art(w, h, `Battery holder, ${spec.label}`, s, [
+  const start = coin ? w / 2 - p / 2 : p;
+  for (const [i, colour] of ['plastic-red', 'plastic-black'].entries()) {
+    const x = start + i * p;
+    s += lead(T, (i + 1) * p, trayTop + 2, 0, colour, x);
+    s += rect(x - 3.2, trayTop - 1, 6.4, 5, T['plastic-black'], { rx: 1, ...edge(T, T['metal-edge'], 0.6) });
+    s += line(x - 2, trayTop + 1, x + 2, trayTop + 1, T['plastic-grey'], 0.9);
+  }
+  return art(w, h, `Battery holder, ${rating}`, s, [
     { name: '+', x: p, y: 0 },
     { name: '-', x: 2 * p, y: 0 },
+  ]);
+}
+
+/** A boxed film part has no polarity. The dipped bead marks its positive leg. */
+function dippedCapacitor({ kind, marking }) {
+  const T = tokens(),
+    p = T.pitch;
+  const bead = kind === 'tantalum',
+    w = (bead ? 2.4 : 4.4) * p,
+    h = 5 * p,
+    c = w / 2;
+  const lead = (bead ? 0.5 : 1.5) * p;
+  const code = String(marking ?? (bead ? '106' : '104J')).slice(0, 6);
+  let s = wire(c - lead, 2 * p, c - lead, h) + wire(c + lead, 2 * p, c + lead, h);
+  if (bead) {
+    const d = `M${c} 1 C1 1 0 15 3 24 Q4 29 5 31 Q7 33 ${c} 29 Q17 33 18 31 Q22 24 21 13 Q21 1 ${c} 1Z`;
+    s += tag('body', path(d, T['plastic-amber'], edge(T, T['band-brown'], 0.85)));
+    s += path('M5 12Q6 5 11 4', 'none', {
+      stroke: '#fff',
+      'stroke-width': 2,
+      'stroke-linecap': 'round',
+      'stroke-opacity': 0.5,
+    });
+    s += path('M4 24Q12 28 20 23L18 30Q17 31 12 28Q6 31 4 24Z', T['band-brown'], { 'fill-opacity': 0.26 });
+    s += text(c - 4.8, 24, '+', 7, T['chip-edge'], { 'font-weight': 700 });
+  } else {
+    s += tag('body', rect(1, 1, w - 2, 25, T['plastic-red'], { rx: 2, ...edge(T, T['plastic-red-edge'], 0.8) }));
+    s += bevel(T, 1, 1, w - 2, 25, 2, 2);
+    s += line(3, 5, w - 3, 5, '#fff', 0.8, { 'stroke-opacity': 0.4 });
+    s += rect(2, 22, w - 4, 3, T['plastic-red-edge'], { rx: 1, 'fill-opacity': 0.45 });
+  }
+  s += text(c, bead ? 16 : 17, code, bead ? 4.5 : 6, bead ? T['chip-edge'] : T.silk, { 'font-weight': 600 });
+  return art(w, h, `${bead ? 'Tantalum' : 'Film'} capacitor ${code}`, s, [
+    { name: bead ? '+' : '1', x: c - lead, y: h },
+    { name: bead ? '-' : '2', x: c + lead, y: h },
   ]);
 }

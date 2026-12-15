@@ -7,3 +7,4 @@ A 5 mm diffused RGB LED in front elevation: a milky `plastic-white` dome lit by 
 - The flange is cut short on the cathode side, as on the single-colour Led; the common leg is the second from the left and one pitch longer than the others, as the real part's longest lead.
 - Pins are the catalog's: `Red`, `Common`, `Green`, `Blue`.
 - The four legs leave the base 1.27 mm apart, as the real part does, and splay out to the grid below it.
+- `imageArtwork` includes the halo in the exported size and translates all four pins together. The margins stay fixed as the colour changes.

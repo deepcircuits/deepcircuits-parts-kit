@@ -4,3 +4,4 @@ The stepper motor from above: the `plastic-black` frame with its rounded corners
 
 - The shaft is `data-hook="rotor"` with `data-angle`; the host turns it by the solved step count.
 - `biaxial: true` draws the two-rotor clock motor: a second, hollow shaft `data-hook="rotor-2"` (`angle2`) around the first and eight winding pins (`A1-` … `B2-`), rotated to fit the header.
+- The flat and index mark turn inside the bearing. On a biaxial motor each winding bundle runs to its own group of four pins.

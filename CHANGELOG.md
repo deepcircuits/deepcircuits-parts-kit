@@ -2,6 +2,27 @@
 
 Every change that a user of the package would notice is recorded here, newest first.
 
+## Unreleased
+
+- Added dual LM358 and LM393 DIP packages, a pin header, a screw terminal block, panel controls and film and tantalum capacitors. The AS6C62256 has a 600 mil row spacing. Its right row moves three pitches. Keep the previous drawing with saved coordinates when loading an old layout.
+- Added rechargeable AA packs and CR2025 holders. Set the voltage on the holder or snap battery to match a configured source. Added resistor ratings, metal film, selectable electrolytic sizes and damage states for LEDs and resistors.
+- The inspector shows physical numbers, alternate names, signal classes and active-low markings when available. The visual comparison runs in both themes at two sizes.
+
+- Added 30 catalog entries, including logic and memory chips, motor drivers, a snap battery, bare sensors, a cartridge fuse and analog symbols. The fuse exposes intact and open link states.
+- Compact breadboard drawings retain explicit socket positions. Chip pin names stay readable over a contrasting board, and two-wire actuators now have metal lead ends at their connection points.
+
+- Redrew battery holders and attached the CR2032 leads to the case. Improved the solder joints, sockets, USB shells, radio shields and package markings on boards and discrete parts.
+- Pushbuttons now sit lower when pressed. The encoder has a fixed nut and rotating index, the remote uses transport symbols and the keypad has larger legends. Rings identify both coil terminals on an energised DPDT relay.
+- Added a recessed multimeter dial and sockets, clearer display bezels and inactive segments, visible breadboard contacts and larger row and column markings. Updated the optical ranging sensor, PIR lens, microphone, trimmers and buzzer openings.
+
+- Fixed gate outlines and input connections through eight inputs. Moved breakout traces and frames clear of the pin labels and added the MAX30102 optical window.
+- Addressable pixels now cast fading halos. Standalone 5 mm, RGB and addressable LED images include margins for light in every state. Use the updated manifest or `imageArtwork` for image coordinates. Inline part sizes and pins are unchanged.
+- Refined motor shafts, mounting hardware, wire routing and contrast, the pump outlet, the solenoid spring, joystick travel and breadboard recesses. Added gallery examples for multi-input gates, quarter turns and lit arrays.
+
+- The local gallery can search aliases, preview each downloadable variation, locate a pin by name or click, zoom, copy the matching generator call and save an SVG offline. Offscreen previews load as you approach them.
+- Fixed the preview grid so dots line up with pins at any scale. Gallery drawings and the README picture now have separate gradient IDs.
+- Refined the Uno and Mega reset buttons, USB bridge chips, fuses and power jacks, and the Uno crystal. The axial resistor now has curved shoulders, a heat overlay that follows the body and one black band at zero ohms.
+
 ## 0.1.2 — 2026-11-25
 
 - Exported `@deepcircuits/parts-kit/cards` (`CARDS`, typed with `GeneratorCard` and `CardKit`) so host sites and galleries can load the generator preview cards directly from the npm package.

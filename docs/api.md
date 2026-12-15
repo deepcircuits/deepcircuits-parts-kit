@@ -13,8 +13,21 @@ Every generator takes an options object and returns an `Artwork`.
 | `width`, `height` | The part's size in CSS pixels at 96 dpi. |
 | `svg` | The drawing. It has an explicit size, its own `<defs>`, and presentation attributes only (no `<style>`, no `style=""`). It has `role="img"` and an `aria-label` that names the part and, for simple states, says the state too (a lit LED, a pressed button, a servo's angle, an LCD's text). Board lamps and screen pictures are left for the host to describe. |
 | `pins` | Each pin's `name`, `x` and `y` within the part. Every pin is a whole number of pitches (0.1 inch) from the first. |
+| `imagePadding` | Optional standalone image margins in CSS pixels, ordered top, right, bottom, left. These leave room for light outside the part. |
 
 `partPins(id, options)` returns a part's `width`, `height` and `pins` without the SVG. It draws the part once for each set of options and remembers the result.
+
+### Pin details and packages
+
+Use `name` for the connection and `number` for the physical package position where provided. Optional `signal`, `role`, `aliases`, `polarity` and `activeLow` describe a terminal. An omitted property is unknown. A bar above an IC label marks an active-low pin. Keep connection names unchanged when displaying aliases. A rotation or reflection carries the metadata with each pin.
+
+`pinSignal(name)` classifies common supply, ground and I²C names. Unknown names return `passive` as a fallback. Prefer explicit per-pin metadata when available. Use `wide: true` on a DIP template for six pitches between rows. The grid is a drawing convention. Use the component's package drawing when laying out a PCB.
+
+### Selecting a variant
+
+- `batteryHolder({ cells: '4xAA-NiMH' })` shows a 4.8 V rechargeable pack. The default four alkaline cells show 6 V. The `voltage` option overrides the printed rating on holders and snap batteries. Use the configured source voltage here and show under-load readings separately. `BATTERY_HOLDERS` lists cell count, diameter and length in millimeters, chemistry and nominal pack voltage.
+- `resistor({ watts: 0.5, film: 'metal', ohms: 330 })` draws a larger body. The half-watt part needs at least five pitches. `failed: true` on a resistor or LED shows permanent damage. Only apply this when the host reports failure. The fuse uses `blown`.
+- `capacitor({ kind: 'electrolytic', diameter: 8, marking: '470µF' })` draws a marked can. The film and tantalum options also take `marking`. Ceramic discs use `code`. These are visual markings. The host sets capacitance separately.
 
 ## State options
 
@@ -71,7 +84,8 @@ A part's body has fixed colours and looks the same on any background, as a real 
 | --- | --- |
 | `rotateArtwork(artwork, quarterTurns)` | Turns the drawing and its pins: `1` a quarter turn clockwise, `-1` anticlockwise, `2` a half turn. |
 | `flipArtwork(artwork, axis)` | Mirrors the drawing and its pins, `'horizontal'` or `'vertical'`. |
-| `toDataUrl(artwork, { ink })` | The drawing as a `data:` URL, for an `<img>`, a canvas or a CSS background. |
+| `imageArtwork(artwork)` | Returns the SVG, dimensions and pin coordinates for a standalone image. Applies any margins once, including when the LED is off. |
+| `toDataUrl(artwork, { ink })` | The standalone image as a `data:` URL, for an `<img>`, a canvas or a CSS background. Includes the same margins as `imageArtwork`. |
 | `scopeIds(artwork, prefix)` | Prefixes the drawing's gradient ids, for a page that needs every id to be unique. |
 | `hookRect(artwork, hook)` | The rectangle a drawing marks with `data-hook="<hook>"` (`display`, `glass`, `field`, `face-0`), in artwork pixels, for laying a `<canvas>` over a screen. |
 | `lcdLattice(artwork)` | A character LCD's `glass` rectangle and 5×8 dot-matrix lattice (`x`, `y` from `glass`'s top left). |

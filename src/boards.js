@@ -2,6 +2,7 @@
 import {
   PIN_LABEL,
   art,
+  bevel,
   bevelPoly,
   board,
   capTop,
@@ -451,6 +452,14 @@ export function devBoardTemplate(props) {
 /** The USB end the Uno and the Mega share: the USB-B shell over the edge, the fuse, the reset button (unless noReset: the Mega has it by its controller), the bridge chip with its ICSP block, crystal and capacitors, and the L, TX, RX column. X, Y, L map millimetres to the box. */
 function unoUsbEnd(T, f, fin, X, Y, L, ind, noReset) {
   let s = '';
+  // Differential pair under the USB shell and bridge.
+  for (const offset of [-0.42, 0.42])
+    s += trace(T, fin, [
+      [X(9), Y(14.8 + offset)],
+      [X(11.1), Y(14.8 + offset)],
+      [X(12.4), Y(13.5 + offset)],
+      [X(14), Y(13.5 + offset)],
+    ]);
   // The USB-B shell, 4 mm over the edge, with its mouth and seam; the resettable fuse under it.
   s += tag(
     'usb',
@@ -460,6 +469,9 @@ function unoUsbEnd(T, f, fin, X, Y, L, ind, noReset) {
       rect(X(2.4), Y(19.5), L(2.2), L(0.7), T.cavity, { rx: 0.3 }) +
       rect(X(-4.2), Y(9.4), L(14.25), L(2.4), '#ffffff', { rx: 1.2, 'fill-opacity': T['opacity-light'] * 0.6 }) +
       rect(X(-4.2), Y(19.0), L(14.25), L(2.2), '#000000', { rx: 1.2, 'fill-opacity': T['opacity-shade'] }) +
+      bevel(T, X(-4.2), Y(9.4), L(14.25), L(11.8), 1.25, 1.2) +
+      rect(X(7.4), Y(11.4), L(1.8), L(7.8), T['metal-edge'], { rx: 0.45 }) +
+      rect(X(7.55), Y(11.55), L(1.65), L(7.5), T.metal, { rx: 0.35 }) +
       line(X(6.2), Y(9.6), X(6.2), Y(21.0), T['metal-edge'], T['stroke-fine']) +
       rect(X(-3.6), Y(11.2), L(5.4), L(8.2), T['plastic-black'], { rx: 0.9 }) +
       rect(X(-2.8), Y(12.8), L(3.6), L(5.0), T['plastic-white'], { rx: 0.5, 'fill-opacity': 0.85 }),
@@ -474,11 +486,21 @@ function unoUsbEnd(T, f, fin, X, Y, L, ind, noReset) {
       L(3.2),
       T['band-yellow'],
       Object.assign({ rx: 0.4 }, edge(T, T['resistor-body-edge'], T['stroke-fine'])),
-    ),
+    ) +
+      rect(X(0.9), Y(22.5), L(0.65), L(3.2), T.lead, { rx: 0.4 }) +
+      rect(X(4.75), Y(22.5), L(0.65), L(3.2), T.lead, { rx: 0.4 }) +
+      bevel(T, X(0.9), Y(22.5), L(4.5), L(3.2), 0.8, 0.4),
   );
   // The reset button in the corner above the USB, and the bridge chip's own ICSP block beside it.
   if (!noReset) s += resetButton(T, f, X, Y, L, 4.0, 1.5);
   s += tag('icsp', holeGrid(T, [11.6, 14.14, 16.68].map(X), [5.67, 8.21].map(Y), L(0.9), L(0.4)));
+  for (let i = 0; i < 8; i++) {
+    const t = 0.9 + 0.6 * i;
+    for (const edgeOffset of [-0.35, 5.8]) {
+      s += rect(X(13.5 + t), Y(10.5 + edgeOffset), L(0.28), L(0.55), T.metal, { rx: 0.18 });
+      s += rect(X(13.5 + edgeOffset), Y(10.5 + t), L(0.55), L(0.28), T.metal, { rx: 0.18 });
+    }
+  }
   // The USB bridge chip with its crystal and capacitors, right of the USB.
   s += tag(
     'chip',
@@ -489,7 +511,9 @@ function unoUsbEnd(T, f, fin, X, Y, L, ind, noReset) {
       L(6),
       T.chip,
       Object.assign({ rx: 0.6 }, edge(T, T['chip-edge'], T['stroke-detail'])),
-    ) + circle(X(14.3), Y(11.3), 0.6, T['chip-print']),
+    ) +
+      bevel(T, X(13.5), Y(10.5), L(6), L(6), 1.1, 0.6) +
+      circle(X(14.3), Y(11.3), 0.6, T['chip-print']),
   );
   s +=
     smd(T, 'crystal', X(21.0), Y(11.2), true) +
@@ -537,13 +561,15 @@ function resetButton(T, f, X, Y, L, x, y) {
           T.metal,
           Object.assign({ rx: 0.5 }, edge(T, T['metal-edge'], T['stroke-fine'])),
         ) +
+        rect(X(x + 0.7), Y(y + 0.7), L(4.6), L(4.6), sheen('metal'), { rx: 0.5 }) +
         circle(
           X(x + 3.0),
           Y(y + 3.0),
           L(1.5),
           T['lens-red'],
           Object.assign({ 'data-hook': 'reset-button' }, edge(T, T['plastic-black-edge'], T['stroke-fine'])),
-        ),
+        ) +
+        circle(X(x + 3), Y(y + 3), L(1.5), sheen('lens'), { 'pointer-events': 'none' }),
     ) + text(X(x + 3.0), Y(y + 7.45), 'RESET', PIN_LABEL, f.silk)
   );
 }
@@ -552,6 +578,7 @@ function resetButton(T, f, X, Y, L, x, y) {
 function unoPowerEnd(T, f, X, Y, L, withCrystal) {
   let s = '';
   s += sot223(T, [X(15.0), Y(24.2), L(4.8), L(1.6)], [X(14.5), Y(25.6), L(5.8), L(5.0)]);
+  for (const dx of [15.1, 17.4, 19.7]) s += rect(X(dx - 0.35), Y(30.55), L(0.7), L(1.15), T.lead, { rx: 0.35 });
   if (withCrystal)
     s += tag(
       'crystal',
@@ -562,7 +589,11 @@ function unoPowerEnd(T, f, X, Y, L, withCrystal) {
         L(4.7),
         T.metal,
         Object.assign({ rx: L(2.35) }, edge(T, T['metal-edge'], T['stroke-fine'])),
-      ),
+      ) +
+        rect(X(16.5), Y(32.7), L(10.5), L(3.7), sheen('metal'), {
+          rx: L(1.85),
+          ...edge(T, T['metal-edge'], T['stroke-fine']),
+        }),
     );
   if (withCrystal) s += smd(T, 'capacitor', X(21.0), Y(38.2), true) + smd(T, 'capacitor', X(24.2), Y(38.2), true);
   s += capTop(T, X(16.6), Y(46.0), L(3.15)) + capTop(T, X(23.4), Y(46.0), L(3.15));
@@ -577,8 +608,12 @@ function unoPowerEnd(T, f, X, Y, L, withCrystal) {
       T['plastic-black'],
       Object.assign({ rx: 1.2 }, edge(T, T['plastic-black-edge'])),
     ) +
-      rect(X(-2.5), Y(38.6), L(14.5), L(2.0), '#ffffff', { rx: 1.2, 'fill-opacity': 0.08 }) +
+      bevel(T, X(-2.5), Y(38.6), L(14.5), L(13.4), 2, 1.2) +
+      rect(X(5.65), Y(39.2), L(0.6), L(12.2), T['plastic-black-edge']) +
+      rect(X(7.45), Y(43.5), L(3), L(3.6), T['metal-edge'], { rx: 0.6 }) +
+      rect(X(7.7), Y(43.65), L(2.5), L(3.3), T.metal, { rx: 0.4 }) +
       circle(X(1.4), Y(45.3), L(3.3), T.metal, edge(T, T['metal-edge'])) +
+      circle(X(1.4), Y(45.3), L(3.3), sheen('metal')) +
       circle(X(1.4), Y(45.3), L(2.2), T.cavity) +
       circle(X(1.4), Y(45.3), L(0.75), T.metal),
   );
@@ -659,6 +694,23 @@ function landscapeBoard(props) {
   };
   traceRow(top, tx, topY, 1);
   traceRow(bottom, bx, botY, -1);
+  // Short fan-outs under the solder mask, clear of the board name.
+  for (let i = 0; i < 14; i++) {
+    const x = X(28.5) + (i + 0.5) * p;
+    const reach = i < 4 ? 7 + i : 2.5 + (i % 4) * 0.28;
+    s += trace(T, fin, [
+      [x, Y(33)],
+      [x, Y(31.5)],
+      [x - L(1.1), Y(30.4)],
+      [x - L(1.1), Y(32 - reach)],
+    ]);
+    s += trace(T, fin, [
+      [x, Y(39)],
+      [x, Y(40.2)],
+      [x + L(0.9), Y(41.1)],
+      [x + L(0.9), Y(42)],
+    ]);
+  }
   [
     [9, 29],
     [24, 25.5],
@@ -820,6 +872,14 @@ function shieldCan(T, x, y, w, h) {
   const p = T.pitch;
   return (
     tag('module', rect(x, y, w, h, T.metal, Object.assign({ rx: 1.2 }, edge(T, T['metal-edge'])))) +
+    rect(x + 0.7, y + 0.7, w - 1.4, h - 1.4, sheen('metal'), { rx: 1, 'fill-opacity': 0.85 }) +
+    bevel(T, x, y, w, h, 1.4, 1.2) +
+    rect(x + 1.9, y + 1.9, w - 3.8, h - 3.8, 'none', {
+      rx: 1.8,
+      stroke: T['metal-edge'],
+      'stroke-width': 0.55,
+      'stroke-opacity': 0.8,
+    }) +
     rect(x, y, w, 1.0 * p, '#ffffff', { rx: 1.2, 'fill-opacity': 0.22 }) +
     rect(x, y + h - 0.7 * p, w, 0.7 * p, '#000000', { rx: 1, 'fill-opacity': 0.12 })
   );
@@ -964,6 +1024,26 @@ export function megaBoardTemplate(props) {
   };
   traceRow(top, tx, topY, 1);
   traceRow(bottom, bx, botY, -1, bottomGaps);
+  // Leave space on the right of the QFP for ICSP and the reset switch.
+  for (let i = -4; i <= 4; i++) {
+    const offset = i * 1.2;
+    for (const side of [-1, 1]) {
+      const x = X(53 + offset);
+      const endY = Y(28 + side * 12);
+      s += trace(T, fin, [
+        [x, Y(28 + side * 7)],
+        [x, Y(28 + side * 8.5)],
+        [x + L(offset * 0.6), endY],
+      ]);
+    }
+    const y = Y(28 + offset);
+    s += trace(T, fin, [
+      [X(46), y],
+      [X(43), y],
+      [X(40), y + L(offset * 0.55)],
+      [X(33 + Math.abs(i)), y + L(offset * 0.55)],
+    ]);
+  }
   block.left.forEach((_, i) => {
     const y = topY + i * p;
     s += trace(T, fin, [
@@ -1990,6 +2070,23 @@ export function nucleo64BoardTemplate(props) {
   const ind = { power: true, user: false, ...props.indicators };
   s += board({ width: w, height: h, finish: fin, holes: false, mark: { x: M(52.0), y: M(79.0), size: 0.7 * p } });
   // The morpho rows' outer columns 2.5 inch apart, the Arduino sockets 1.9 inch apart two pitches inside them, as on the board.
+  // Trace bundles run out from the two controllers under the white mask.
+  for (const [cx, cy, half] of [
+    [34.5, 15.3, 3.5],
+    [34.8, 56, 3.8],
+  ]) {
+    for (const side of [-1, 1])
+      for (let i = -3; i <= 3; i++) {
+        const start = cy + i * 0.86;
+        const end = cy + i * 1.6;
+        s += trace(T, fin, [
+          [M(cx + side * half), M(start)],
+          [M(cx + side * (half + 1.4)), M(start)],
+          [M(cx + side * (half + 1.4 + Math.abs(end - start))), M(end)],
+          [M(cx + side * (13.8 - Math.abs(i))), M(end)],
+        ]);
+      }
+  }
   const X0 = M(3.3);
   const top = M(32.8);
   const rowYof = function (r) {

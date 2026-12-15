@@ -20,10 +20,9 @@ export function mount(target, a, props) {
   box.style.setProperty('--pk-scale', String(s));
   if (a.pins && a.pins.length) {
     const f = a.pins[0];
-    const m = function (v) {
-      return ((v % T.pitch) + T.pitch) % T.pitch;
-    };
-    box.style.backgroundPosition = `${r2(m(f.x) * s - 1)}px ${r2(m(f.y) * s - 1)}px`;
+    // Each radial-gradient dot sits at the centre of its background tile.
+    const offset = v => r2(((v % T.pitch) - T.pitch / 2) * s);
+    box.style.backgroundPosition = `${offset(f.x)}px ${offset(f.y)}px`;
   }
   box.innerHTML = a.svg;
   if (props.pins && a.pins) {

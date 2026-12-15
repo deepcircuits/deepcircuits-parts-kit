@@ -10,9 +10,10 @@ import type { DrawPart, PartId, PartOptions } from './catalog.d.ts';
 export type * from './catalog.d.ts';
 
 /** A pin position in artwork pixels; every pin of a part is a whole number of pitches from its first pin. */
-export interface ArtworkPin { readonly name: string; readonly x: number; readonly y: number }
+export interface ArtworkPin {
+ readonly number?: number; readonly role?: string; readonly aliases?: readonly string[]; readonly polarity?: 'positive' | 'negative'; readonly activeLow?: boolean; readonly signal?: 'ground' | 'power' | 'i2c' | 'passive'; readonly name: string; readonly x: number; readonly y: number }
 /** What every part generator returns. `svg` has explicit width and height and uses presentation attributes only. */
-export interface Artwork { readonly width: number; readonly height: number; readonly svg: string; readonly pins: readonly ArtworkPin[] }
+export interface Artwork { /** Standalone image margins in artwork pixels (top, right, bottom, left). */ readonly imagePadding?: readonly [number, number, number, number]; readonly width: number; readonly height: number; readonly svg: string; readonly pins: readonly ArtworkPin[] }
 /** A drawn fragment with the pins it placed (Header). */
 export interface Fragment { readonly svg: string; readonly pins: readonly ArtworkPin[] }
 
@@ -28,7 +29,7 @@ export type LabelSide = 'above' | 'below' | 'left' | 'right';
 export interface PinProps { x: number; y: number; kind?: PinKind; label?: string; side?: LabelSide; silk?: string; size?: number; /** Stand a long label on end, reading away from the pin. */ rotate?: boolean }
 export interface HeaderProps { x: number; y: number; labels?: readonly string[]; /** The pins' names, where they differ from the printed labels. */ names?: readonly string[]; count?: number; axis?: 'x' | 'y'; kind?: PinKind; side?: LabelSide; silk?: string; size?: number; rotate?: boolean }
 export interface BoardProps { width: number; height: number; finish?: Finish; title?: string; titleX?: number; titleY?: number; titleSize?: number; titleAnchor?: 'start' | 'middle' | 'end'; holes?: boolean; /** The maker's mark on the silk: its top-left corner and width. */ mark?: { x: number; y: number; size?: number } }
-export interface ChipProps { pins: readonly string[]; label: string; package?: 'dip' | 'soic' | 'tssop'; /** The print beside each pin, where it differs from the pin's name (one per pin). */ labels?: readonly string[] }
+export interface ChipProps { wide?: boolean; activeLow?: readonly string[]; aliases?: Readonly<Record<string, readonly string[]>>; roles?: Readonly<Record<string, string>>; pins: readonly string[]; label: string; package?: 'dip' | 'soic' | 'tssop'; /** The print beside each pin, where it differs from the pin's name (one per pin). */ labels?: readonly string[] }
 /** `hook` names the lens for state (data-hook, `lens` by default; its glow is `<hook>-glow`). */
 export interface LensProps { cx: number; cy: number; r?: number; color?: LensColor; on?: boolean; brightness?: number; hook?: string }
 /** The light a dimming part is drawn with at one level: opacities and size factors from 0 to 1 (the core starts at 0.35, the halo at 0.3). */
@@ -39,20 +40,21 @@ export type Lit = boolean | number;
 export interface IndicatorProps { x: number; y: number; size?: number; color?: LensColor; on?: Lit; hook?: string; finish?: Finish; label?: string }
 /** What the circuit is doing to a part: current along its legs (true from the first pin to the last, 'reverse' back), heat (0..1, how close to its rating), the probe on a named pin. */
 export interface LiveState { flow?: boolean | 'reverse'; heat?: number; probe?: string }
-export interface ResistorProps { /** The resistance in ohms (1000). */ ohms?: number; tolerance?: 5 | 10; /** The leads' spacing in pitches (4; at least 3). */ span?: number; live?: LiveState }
-export interface LedProps { color?: LensColor; on?: boolean; brightness?: number; live?: LiveState }
+export interface ResistorProps { watts?: 0.125 | 0.25 | 0.5; film?: 'carbon' | 'metal'; failed?: boolean; /** The resistance in ohms (1000). */ ohms?: number; tolerance?: 5 | 10; /** The leads' spacing in pitches (4; at least 3). */ span?: number; live?: LiveState }
+export interface LedProps { failed?: boolean; color?: LensColor; on?: boolean; brightness?: number; live?: LiveState }
 /** The miniature light bulb: leads 1 (left) and 2 (right) two pitches apart. `on` lights it and `brightness` (0..1, 1 by default) sets how bright it looks, the filament running from dull red to a white-yellow. */
 export interface LightBulbProps { on?: boolean; brightness?: number; live?: LiveState }
 export interface PushbuttonProps { pressed?: boolean; cap?: LensColor | 'black'; /** 12 mm (default) or the 6 mm switch. */ size?: 6 | 12 }
 export interface PotentiometerProps { position?: number }
 /** contact: the pin the middle pin joins, 1 (default) or 3. */
 export interface SlideSwitchProps { contact?: 1 | 3 }
-export interface CapacitorProps { kind?: 'electrolytic' | 'ceramic'; code?: string }
+export interface CapacitorProps { kind?: 'electrolytic' | 'ceramic' | 'film' | 'tantalum'; code?: string; marking?: string; diameter?: 5 | 8 }
 /** A battery holder from above with its two leads, + (red) one pitch and - (black) two pitches from the left at the top edge whatever the holder: 2, 4 or 6 AA cells, two 18650 cells, or a CR2032 coin cell. */
-export interface BatteryHolderProps { cells?: '2xAA' | '4xAA' | '6xAA' | '2x18650' | 'CR2032' }
+export type BatteryCells = '2xAA' | '4xAA' | '6xAA' | '2xAA-NiMH' | '4xAA-NiMH' | '6xAA-NiMH' | '2x18650' | 'CR2032' | 'CR2025';
+export interface BatteryHolderProps { cells?: BatteryCells; voltage?: number }
 /** sealed: the active buzzer, its sound hole under the white seal it is sold with. */
 export interface BuzzerProps { live?: LiveState; sealed?: boolean }
-export interface ModuleProps { label?: string; pins?: readonly string[]; finish?: Finish; part?: 'chip' | 'sensor' | 'can' | 'dual-can' | 'dome' | 'microsd' | 'rtc' | 'none'; /** A second row of pads along the top edge (the HX711's load-cell pads). */ extraPads?: readonly string[]; /** A can's diameter in pitches (2.6 by default; 6 for the HC-SR04's 16 mm cans). */ canPitches?: number; /** A dome's diameter in pitches (3 by default; 9 for the PIR's 23 mm lens). */ domePitches?: number; /** A sensor housing's vents: slots (DHT22) or holes (DHT11). */ vent?: 'slots' | 'holes'; /** The sensor housing's plastic: white (default) or the DHT11's blue. */ housing?: 'white' | 'blue'; /** A chip module's package: a SOIC with leads (default), a metal-lid LGA with its vent hole, or a QFN with pads on four sides. */ ic?: 'soic' | 'lga' | 'qfn'; widthPitches?: number; heightPitches?: number; /** The board's true width in mm, overriding widthPitches (the GY-521 is 21). */ width?: number; /** The board's true height in mm, overriding heightPitches (the GY-521 is 16). */ height?: number; holes?: boolean; description?: string; /** false hides the maker's mark. */ mark?: boolean }
+export interface ModuleProps { label?: string; pins?: readonly string[]; finish?: Finish; part?: 'chip' | 'sensor' | 'can' | 'dual-can' | 'dome' | 'microsd' | 'rtc' | 'none'; /** A second row of pads along the top edge (the HX711's load-cell pads). */ extraPads?: readonly string[]; /** A can's diameter in pitches (2.6 by default; 6 for the HC-SR04's 16 mm cans). */ canPitches?: number; /** A dome's diameter in pitches (3 by default; 9 for the PIR's 23 mm lens). */ domePitches?: number; /** A sensor housing's vents: slots (DHT22) or holes (DHT11). */ vent?: 'slots' | 'holes'; /** The sensor housing's plastic: white (default) or the DHT11's blue. */ housing?: 'white' | 'blue'; /** A chip module's package: a SOIC with leads (default), a metal-lid LGA with its vent hole, a QFN with pads on four sides, a pulse oximeter or a time-of-flight sensor. */ ic?: 'soic' | 'lga' | 'qfn' | 'optical' | 'tof'; widthPitches?: number; heightPitches?: number; /** The board's true width in mm, overriding widthPitches (the GY-521 is 21). */ width?: number; /** The board's true height in mm, overriding heightPitches (the GY-521 is 16). */ height?: number; holes?: boolean; description?: string; /** false hides the maker's mark. */ mark?: boolean }
 export interface DevBoardProps {
   label?: string; chipLabel?: string; finish?: Finish; pinKind?: 'socket' | 'pad'; widthPitches?: number; indicators?: { power?: Lit; user?: Lit }; description?: string;
   /** 'portrait' (default): header rows down the long sides. 'landscape': the Uno-class board, header groups along the top and bottom edges. */
@@ -433,6 +435,8 @@ export interface PartsKit {
   flipArtwork(artwork: Artwork, axis: 'horizontal' | 'vertical'): Artwork;
   /** The drawing with every id and every reference to one prefixed, for a host that needs ids unique on the page. */
   scopeIds(artwork: Artwork, prefix: string): Artwork;
+  /** The standalone image with room for the full halo and translated pins. */
+  imageArtwork(artwork: Artwork): Artwork;
   /** The drawing as a data: URL for an <img>, a canvas or a CSS background; `ink` colours what stands on the canvas (a chip's pin names). */
   toDataUrl(artwork: Artwork, options?: { ink?: string }): string;
   /** The rectangle a drawing marks with `data-hook="<hook>"` (`display`, `glass`, `field`, `face-0`), in artwork pixels, or undefined. */
@@ -488,6 +492,15 @@ export interface PartsKit {
   dialTravel(geometry: Pick<DialGeometry, 'holes' | 'stop'>, digit: number): number;
   /** 9.6: 0.1 inch in CSS pixels at 96 dpi. */
   readonly PITCH: number;
+  readonly BATTERY_HOLDERS: Readonly<Record<BatteryCells, Readonly<{ label: string; cells: number; voltage: number; d: number; l: number; chemistry: string }>>>;
+  pinSignal(name: string): 'ground' | 'power' | 'i2c' | 'passive';
+  lm358Dip(): Artwork;
+  lm393Dip(): Artwork;
+  screwTerminal(props?: { ways?: number }): Artwork;
+  pinHeader(props?: { ways?: number }): Artwork;
+  panelButton(props?: { pressed?: boolean; cap?: LensColor }): Artwork;
+  panelPotentiometer(props?: { position?: number }): Artwork;
+  toggleSwitch(props?: { contact?: 1 | 3 }): Artwork;
   /** The palette and metrics, resolved by the token mode: tokens.json's values (the default), CSS variables, or the page's live values. */
   tokens(): Record<string, string | number>;
   /** 'values' (default): tokens.json's light values, the same on any page. 'vars': every colour as var(--<prefix><token>, value), so artwork follows the page's theme. 'live': the page's --<prefix><token> values, read at most every 50 ms, else tokens.json's. */
@@ -639,6 +652,36 @@ export interface PartsKit {
   bme280Module(state?: CatalogModuleState & { chip?: 'BME280' | 'BMP280' }): Artwork;
   vl53l0xModule(state?: CatalogModuleState): Artwork;
   max30102Module(state?: CatalogModuleState): Artwork;
+  diode(): Artwork;
+  zenerDiode(): Artwork;
+  inductor(): Artwork;
+  cartridgeFuse(props?: { blown?: boolean }): Artwork;
+  snapBattery(props?: { voltage?: number; frame?: 'standard' | 'compact' | 'legacy' }): Artwork;
+  photoresistor(): Artwork;
+  thermistor(): Artwork;
+  groundSymbol(): Artwork;
+  currentSource(): Artwork;
+  opAmp(): Artwork;
+  comparator(): Artwork;
+  a4988Carrier(): Artwork;
+  cd4017(): Artwork;
+  cd4011(): Artwork;
+  cd4013(): Artwork;
+  cd4511(): Artwork;
+  hc00(): Artwork;
+  hc02(): Artwork;
+  hc04(): Artwork;
+  hc08(): Artwork;
+  hc14(): Artwork;
+  hc32(): Artwork;
+  hc86(): Artwork;
+  hc283(): Artwork;
+  hc161(): Artwork;
+  hc173(): Artwork;
+  hc138(): Artwork;
+  as6c62256(): Artwork;
+  hc4051(): Artwork;
+  l293d(): Artwork;
   ne555Timer(state?: CatalogChipState): Artwork;
   shiftRegister595(state?: CatalogChipState): Artwork;
   shiftRegister165(state?: CatalogChipState): Artwork;

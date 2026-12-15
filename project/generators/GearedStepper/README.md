@@ -4,3 +4,4 @@
 
 - Pins come back in drive order: `ORANGE`, `YELLOW`, `PINK`, `BLUE`, then `RED`, the two windings' common centre tap. Wired to a ULN2003 board's A, B, C, D and +, the board's connector order matches the header's.
 - The `brass` output shaft with its two flats is `data-hook="rotor"` with `data-angle`; the host turns it by the solved output-shaft angle, positive turning it clockwise.
+- The dark index mark distinguishes opposite angles even when both shaft flats look the same.

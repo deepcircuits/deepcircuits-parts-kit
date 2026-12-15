@@ -9,6 +9,7 @@ var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
 K.mount(root, K.irRemote(), { scale: 1.4, caption: "at rest" });
 K.mount(root, K.irRemote({ pressed: "play" }), { scale: 1.4, caption: "play pressed" });
+K.mount(root, K.irRemote({ pressed: "power" }), { scale: 1, caption: "power at 1×" });
 </script>
 </body>
 </html>

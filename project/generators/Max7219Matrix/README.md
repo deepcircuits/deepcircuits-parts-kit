@@ -4,3 +4,4 @@ The MAX7219 matrix module from its photographs. A single module (`chain: 1`) is 
 
 - Each face rect is `data-hook="face-N"` with `data-rows` and `data-cols`; each LED carries `data-led="face-row-col"` and `data-lit`. An unlit well is `indicator-off-light`, the pale grey of a resting LED, as the photographs show.
 - The pin names and their order in `pins` are the same for both boards; only the positions move. A chain's two headers end at least 2 mm past the board and a whole number of pitches apart, so both stay on the grid.
+- The wells have a reflective lens at rest and a brighter centre when lit. The face hook still spans the entire matrix.

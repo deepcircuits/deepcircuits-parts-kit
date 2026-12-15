@@ -7,6 +7,7 @@ export const CARDS = [
     draw(K, root) {
       K.mount(root, K.batteryHolder({ cells: "2xAA" }), { pins: true, scale: 1.5, caption: "2 × AA" });
       K.mount(root, K.batteryHolder(), { scale: 1.5, caption: "4 × AA" });
+      K.mount(root, K.batteryHolder({ cells: "6xAA" }), { scale: 1, caption: "6 × AA" });
       K.mount(root, K.batteryHolder({ cells: "2x18650" }), { scale: 1.5, caption: "2 × 18650" });
       K.mount(root, K.batteryHolder({ cells: "CR2032" }), { pins: true, scale: 2, caption: "CR2032" });
     },
@@ -36,7 +37,8 @@ export const CARDS = [
     draw(K, root) {
       K.mount(root, K.breadboard(), { scale: 0.75, caption: "full, 63 columns" });
       K.mount(root, K.breadboard({ variant: "breadboard-half" }), { scale: 0.75, caption: "half" });
-      K.mount(root, K.breadboard({ variant: "breadboard-mini" }), { scale: 0.75, caption: "mini" });
+      K.mount(root, K.breadboard({ variant: "breadboard-mini" }), { scale: 1.5, caption: "mini, contacts and column numbers" });
+      K.mount(root, K.breadboard({ variant: "breadboard-mini", color: "black" }), { scale: 1.5, caption: "mini, black" });
     },
   },
   {
@@ -52,7 +54,7 @@ export const CARDS = [
     name: "Buzzer",
     intro: "A 12 mm piezo buzzer from above at the real size",
     draw(K, root) {
-      K.mount(root, K.buzzer(), { pins: true, caption: "12 mm buzzer" });
+      K.mount(root, K.buzzer(), { pins: true, caption: "12 mm buzzer, open port" });
       K.mount(root, K.buzzer(), { scale: 1, grid: false, caption: "at 1:1" });
       K.mount(root, K.buzzer({ live: { flow: true, probe: "1" } }), { caption: "current flowing, the probe on +" });
       K.mount(root, K.buzzer({ sealed: true }), { caption: "active buzzer, sealed" });
@@ -91,7 +93,7 @@ export const CARDS = [
     name: "CharacterLcd",
     intro: "A character LCD module at the real size",
     draw(K, root) {
-      K.mount(root, K.characterLcd({ lines: ["Hello, world!", "220 R   13.6 mA"] }), { scale: 2, pins: true, caption: "16×2, green backlight, 80 × 36 mm" });
+      K.mount(root, K.characterLcd({ lines: ["Hello, world!", "220 R   13.6 mA"] }), { scale: 2, pins: true, caption: "16×2, recessed green LCD, 80 × 36 mm" });
       K.mount(root, K.characterLcd({ cols: 20, rows: 4, color: "blue", lines: ["Build it here first.", "", "Temp  23.5 C", "Hum   41 %"] }), { scale: 2, caption: "20×4, blue backlight" });
       K.mount(root, K.characterLcd({ lines: [] }), { scale: 2, caption: "16×2, nothing written" });
       // A glyph is eight rows, bit 4 the leftmost dot: an H, an i and a block cursor.
@@ -105,7 +107,7 @@ export const CARDS = [
     intro: "A chip package from above",
     draw(K, root) {
       var ne555 = ["GND", "TRIG", "OUT", "RESET", "CTRL", "THR", "DIS", "VCC"];
-      K.mount(root, K.chipTemplate({ pins: ne555, label: "NE555" }), { pins: true, caption: "DIP-8" });
+      K.mount(root, K.chipTemplate({ pins: ne555, label: "NE555" }), { pins: true, caption: "DIP-8, pin 1 at upper left" });
       K.mount(root, K.chipTemplate({ pins: ne555, label: "NE555", package: "soic" }), { caption: "SOIC-8" });
       K.mount(root, K.chipTemplate({ pins: ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "GND", "Q7S", "MR", "SHCP", "STCP", "OE", "DS", "Q0", "VCC"], label: "74HC595" }), { caption: "DIP-16" });
     },
@@ -125,13 +127,14 @@ export const CARDS = [
       K.mount(root, K.dcMotor(), { pins: true, scale: 1.5, caption: "130 motor" });
       K.mount(root, K.dcMotor({ angle: 120 }), { scale: 1.5, caption: "130 motor, the fan at 120°" });
       K.mount(root, K.dcMotor({ variant: "tt-gear", angle: 30 }), { pins: true, caption: "TT gear motor" });
+      K.mount(root, K.dcMotor({ variant: "tt-gear", angle: 120 }), { scale: 1.5, caption: "TT shaft at 120°" });
     },
   },
   {
     name: "DevBoard",
     intro: "A microcontroller board template in two layouts, drawn at the real board's size",
     draw(K, root) {
-      K.mount(root, K.devBoardTemplate({ layout: "landscape", label: "UNO-CLASS", chipLabel: "ATMEGA328P", top: [["SCL", "SDA", "AREF", "GND", "13", "12", "11", "10", "9", "8"], ["7", "6", "5", "4", "3", "2", "1", "0"]], bottom: [["NC", "IOREF", "RESET", "3V3", "5V", "GND", "GND", "VIN"], ["A0", "A1", "A2", "A3", "A4", "A5"]], groupNames: { top: ["DIGITAL (PWM ~)"], bottom: ["POWER", "ANALOG IN"] }, pwm: ["3", "5", "6", "9", "10", "11"], indicators: { power: true, user: true } }), { scale: 2, pins: true, caption: "Uno-class: landscape, sockets, 68.6 × 53.4 mm" });
+      K.mount(root, K.devBoardTemplate({ layout: "landscape", label: "UNO-CLASS", chipLabel: "ATMEGA328P", top: [["SCL", "SDA", "AREF", "GND", "13", "12", "11", "10", "9", "8"], ["7", "6", "5", "4", "3", "2", "1", "0"]], bottom: [["NC", "IOREF", "RESET", "3V3", "5V", "GND", "GND", "VIN"], ["A0", "A1", "A2", "A3", "A4", "A5"]], groupNames: { top: ["DIGITAL (PWM ~)"], bottom: ["POWER", "ANALOG IN"] }, pwm: ["3", "5", "6", "9", "10", "11"], indicators: { power: true, user: true } }), { scale: 2, pins: true, caption: "Uno-class, recessed sockets, 68.6 × 53.4 mm" });
       K.mount(root, K.devBoardTemplate({ finish: "black", label: "ESP32-C3", chipLabel: "ESP32-C3", controller: "module", pinKind: "pad", widthPitches: 8, left: ["GND", "3V3", "3V3", "2", "3", "GND", "RST", "GND", "0", "1", "10", "GND", "5V", "5V", "GND"], right: ["GND", "TX", "RX", "GND", "9", "8", "GND", "7", "6", "5", "4", "GND", "18", "19", "GND"], indicators: { power: true } }), { scale: 2, caption: "ESP32 dev kit: shielded module, EN and BOOT" });
       K.mount(root, K.devBoardTemplate({ finish: "teal", label: "NANO-CLASS", chipLabel: "ATMEGA328P", pinKind: "pad", widthPitches: 8, left: ["D13", "3V3", "REF", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "5V", "RST", "GND", "VIN"], right: ["D12", "D11", "D10", "D9", "D8", "D7", "D6", "D5", "D4", "D3", "D2", "GND", "RST", "RX0", "TX1"], indicators: { power: true } }), { scale: 2, caption: "Nano-class: portrait, pads" });
       K.mount(root, K.picoBoardTemplate({label: 'PICO-CLASS', chipLabel: 'RP2040', left: ['GP0', 'GP1', 'GND', 'GP2', 'GP3', 'GP4', 'GP5', 'GND', 'GP6', 'GP7', 'GP8', 'GP9', 'GND', 'GP10', 'GP11', 'GP12', 'GP13', 'GND', 'GP14', 'GP15'], right: ['VBUS', 'VSYS', 'GND', '3V3_EN', '3V3', 'ADC_VREF', 'GP28', 'GND', 'GP27', 'GP26', 'RUN', 'GP22', 'GND', 'GP21', 'GP20', 'GP19', 'GP18', 'GND', 'GP17', 'GP16'], indicators: {power: false, user: true}}), { scale: 1.3, caption: "Pico-class" });
@@ -160,7 +163,7 @@ export const CARDS = [
     name: "EspDevKit",
     intro: "The ESP32 DevKit V1 from the real board",
     draw(K, root) {
-      K.mount(root, K.espDevKitTemplate({label: 'ESP32 DEVKIT V1', chipLabel: 'ESP-WROOM-32', left: ['EN', 'VP', 'VN', 'D34', 'D35', 'D32', 'D33', 'D25', 'D26', 'D27', 'D14', 'D12', 'D13', 'GND', 'VIN'], right: ['D23', 'D22', 'TX0', 'RX0', 'D21', 'D19', 'D18', 'D5', 'TX2', 'RX2', 'D4', 'D2', 'D15', 'GND', '3V3'], indicators: {power: true}}), { pins: true, scale: 1.6, caption: "powered" });
+      K.mount(root, K.espDevKitTemplate({label: 'ESP32 DEVKIT V1', chipLabel: 'ESP-WROOM-32', left: ['EN', 'VP', 'VN', 'D34', 'D35', 'D32', 'D33', 'D25', 'D26', 'D27', 'D14', 'D12', 'D13', 'GND', 'VIN'], right: ['D23', 'D22', 'TX0', 'RX0', 'D21', 'D19', 'D18', 'D5', 'TX2', 'RX2', 'D4', 'D2', 'D15', 'GND', '3V3'], indicators: {power: true}}), { pins: true, scale: 1.6, caption: "shielded module, powered" });
       K.mount(root, K.espDevKitTemplate({ label: "ESP32 DEVKIT V1", chipLabel: "ESP-WROOM-32", left: ["EN", "VP", "VN", "D34", "D35", "D32", "D33", "D25", "D26", "D27", "D14", "D12", "D13", "GND", "VIN"], right: ["D23", "D22", "TX0", "RX0", "D21", "D19", "D18", "D5", "TX2", "RX2", "D4", "D2", "D15", "GND", "3V3"], indicators: { power: false } }), { scale: 1.6, caption: "off" });
       K.mount(root, K.espDevKitTemplate({ label: "ESP32 DEVKITC V4", chipLabel: "ESP32-WROOM-32D", layout: "devkitc", left: ["3V3", "EN", "VP", "VN", "34", "35", "32", "33", "25", "26", "27", "14", "12", "GND.1", "13", "D2", "D3", "CMD", "5V"], right: ["GND.2", "23", "22", "TX", "RX", "21", "GND.3", "19", "18", "5", "17", "16", "4", "0", "2", "15", "D1", "D0", "CLK"], indicators: { power: true } }), { scale: 1.2, caption: "layout: devkitc, the DevKitC V4" });
     },
@@ -179,6 +182,7 @@ export const CARDS = [
     draw(K, root) {
       K.mount(root, K.gearedStepper(), { pins: true, scale: 1.4, caption: "28BYJ-48" });
       K.mount(root, K.gearedStepper({ angle: 90 }), { scale: 1.4, caption: "the shaft at 90°" });
+      K.mount(root, K.gearedStepper({ angle: 270 }), { scale: 1.4, caption: "the shaft at 270°" });
     },
   },
   {
@@ -198,6 +202,7 @@ export const CARDS = [
     draw(K, root) {
       K.mount(root, K.irRemote(), { scale: 1.4, caption: "at rest" });
       K.mount(root, K.irRemote({ pressed: "play" }), { scale: 1.4, caption: "play pressed" });
+      K.mount(root, K.irRemote({ pressed: "power" }), { scale: 1, caption: "power at 1×" });
     },
   },
   {
@@ -207,6 +212,7 @@ export const CARDS = [
       K.mount(root, K.joystick(), { pins: true, caption: "centred" });
       K.mount(root, K.joystick({ x: 0.8, y: 0.5 }), { caption: "pushed up and right" });
       K.mount(root, K.joystick({ pressed: true }), { caption: "pressed" });
+      K.mount(root, K.joystick({ x: 0.8, y: 0.5, pressed: true }), { caption: "tilted and pressed" });
     },
   },
   {
@@ -214,6 +220,7 @@ export const CARDS = [
     intro: "A 4 × 4 membrane keypad as it is sold",
     draw(K, root) {
       K.mount(root, K.keypad(), { pins: true, scale: 1.4, caption: "4 x 4" });
+      K.mount(root, K.keypad({ pressed: [[0, 0, 0, 1]] }), { scale: 1, caption: "A pressed at 1×" });
       K.mount(root, K.keypad({ pressed: [[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]] }), { scale: 1.4, caption: "5 pressed" });
     },
   },
@@ -235,6 +242,7 @@ export const CARDS = [
       K.mount(root, K.led({ color: "red", on: true, brightness: 0.35 }), { caption: "red, 35%" });
       ["green", "yellow", "blue", "white", "orange"].forEach(function (c) { K.mount(root, K.led({ color: c, on: true }), { caption: c + ", on" }); });
       K.mount(root, K.led({ color: "red", on: true, live: { flow: true, probe: "C" } }), { caption: "live: flow, probe on C" });
+      K.mount(root, K.imageArtwork(K.led({ color: "green", on: true })), { pins: true, caption: "standalone image" });
     },
   },
   {
@@ -252,7 +260,7 @@ export const CARDS = [
     draw(K, root) {
       K.mount(root, K.ledRing({ colors: ["#ff0000", "#ff8800", "#ffff00", "#00ff00", "#00ffff", "#0000ff", "#ff00ff"] }), { pins: true, scale: 1.6, caption: "16 pixels, 44.5 mm" });
       K.mount(root, K.ledRing({ pixels: 12 }), { scale: 1.6, caption: "12 pixels, 36.8 mm" });
-      K.mount(root, K.ledRing({ pixels: 8 }), { scale: 1.6, caption: "8 pixels" });
+      K.mount(root, K.ledRing({ pixels: 8, colors: ["#22c55e", null, "#3b82f6", null, "#22c55e", null, "#3b82f6"] }), { scale: 1.6, caption: "8 pixels, alternating" });
     },
   },
   {
@@ -260,7 +268,7 @@ export const CARDS = [
     intro: "The WS2812 strip: a black flexible board with `pixels` packages in a row (1 to 1024, `LED_STRIP_MAX_PIXELS`), each drawn at its package size",
     draw(K, root) {
       K.mount(root, K.ledStrip({ colors: ["#ff0000", "#00ff00", "#0000ff"] }), { pins: true, scale: 1.6, caption: "8 × 5050, three lit" });
-      K.mount(root, K.ledStrip({ pixels: 4, pixelShape: "round", pixelSize: "3535" }), { scale: 1.6, caption: "4 round, 3535 pitch" });
+      K.mount(root, K.ledStrip({ pixels: 4, pixelShape: "round", pixelSize: "3535", colors: [null, "#22c55e", "#3b82f6"] }), { scale: 1.6, caption: "4 round, 3535 pitch" });
     },
   },
   {
@@ -310,13 +318,15 @@ export const CARDS = [
     draw(K, root) {
       ["and", "nand", "or", "nor", "xor", "xnor", "not", "buffer"].forEach(function (g) { K.mount(root, K.logicSymbol({ gate: g }), { caption: g }); });
       K.mount(root, K.logicSymbol({ gate: "and", inputs: 4 }), { pins: true, caption: "4-input AND" });
+      K.mount(root, K.logicSymbol({ gate: "nand", inputs: 8 }), { scale: 1.25, caption: "8-input NAND" });
+      K.mount(root, K.logicSymbol({ gate: "xnor", inputs: 8 }), { scale: 1.25, caption: "8-input XNOR" });
     },
   },
   {
     name: "Max7219Matrix",
     intro: "The MAX7219 matrix module from its photographs",
     draw(K, root) {
-      K.mount(root, K.max7219Matrix({ lit: [["00100100", "00100100", "00000000", "10000001", "01000010", "00111100", "00000000", "00000000"]] }), { pins: true, scale: 1.5, caption: "single module" });
+      K.mount(root, K.max7219Matrix({ lit: [["00100100", "00100100", "00000000", "10000001", "01000010", "00111100", "00000000", "00000000"]] }), { pins: true, scale: 1.5, caption: "8 × 8, individual lenses" });
       K.mount(root, K.max7219Matrix({ chain: 2, color: "green" }), { scale: 1.5, caption: "chain of two, green" });
     },
   },
@@ -324,7 +334,7 @@ export const CARDS = [
     name: "MegaBoard",
     intro: "The Mega-class board from the real board",
     draw(K, root) {
-      K.mount(root, K.megaBoardTemplate({label: 'MEGA-CLASS', chipLabel: 'ATMEGA2560', top: [['SCL', 'SDA', 'AREF', 'GND', '13', '12', '11', '10', '9', '8'], ['7', '6', '5', '4', '3', '2', '1', '0'], ['14', '15', '16', '17', '18', '19', '20', '21']], block: {left: ['5V', '22', '24', '26', '28', '30', '32', '34', '36', '38', '40', '42', '44', '46', '48', '50', '52', 'GND'], right: ['5V', '23', '25', '27', '29', '31', '33', '35', '37', '39', '41', '43', '45', '47', '49', '51', '53', 'GND']}, bottom: [['IOREF', 'RESET', '3V3', '5V', 'GND', 'GND', 'VIN'], ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7'], ['A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14', 'A15']], groupNames: {top: ['DIGITAL (PWM ~)', 'COMMUNICATION'], bottom: ['POWER', 'ANALOG IN']}, pwm: ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13'], indicators: {power: true, user: true}}), { pins: true, scale: 1.2, caption: "sockets, powered" });
+      K.mount(root, K.megaBoardTemplate({label: 'MEGA-CLASS', chipLabel: 'ATMEGA2560', top: [['SCL', 'SDA', 'AREF', 'GND', '13', '12', '11', '10', '9', '8'], ['7', '6', '5', '4', '3', '2', '1', '0'], ['14', '15', '16', '17', '18', '19', '20', '21']], block: {left: ['5V', '22', '24', '26', '28', '30', '32', '34', '36', '38', '40', '42', '44', '46', '48', '50', '52', 'GND'], right: ['5V', '23', '25', '27', '29', '31', '33', '35', '37', '39', '41', '43', '45', '47', '49', '51', '53', 'GND']}, bottom: [['IOREF', 'RESET', '3V3', '5V', 'GND', 'GND', 'VIN'], ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7'], ['A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14', 'A15']], groupNames: {top: ['DIGITAL (PWM ~)', 'COMMUNICATION'], bottom: ['POWER', 'ANALOG IN']}, pwm: ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13'], indicators: {power: true, user: true}}), { pins: true, scale: 1.2, caption: "Mega, QFP controller and socket rows" });
     },
   },
   {
@@ -345,6 +355,9 @@ export const CARDS = [
       K.mount(root, K.microsdModule(), { scale: 1.5, caption: "microsdModule" });
       K.mount(root, K.rtcModule(), { scale: 1.5, caption: "rtcModule" });
       K.mount(root, K.ds3231Module({ indicators: { power: true } }), { scale: 1.5, caption: "ds3231Module, ZS-042" });
+      K.mount(root, K.bme280Module(), { scale: 2.5, caption: "BME280, vented lid" });
+      K.mount(root, K.max30102Module(), { scale: 2.5, caption: "MAX30102, optical sensor" });
+      K.mount(root, K.vl53l0xModule(), { scale: 2.5, caption: "VL53L0X, ranging sensor" });
     },
   },
   {
@@ -365,6 +378,7 @@ export const CARDS = [
       K.mount(root, K.multimeter({ mode: "current", reading: "12.34" }), { scale: 1.5, caption: "milliamps" });
       K.mount(root, K.multimeter({ mode: "current", reading: "OL" }), { scale: 1.5, caption: "over range" });
       K.mount(root, K.multimeter({ mode: "current", redJack: "mA", reading: "12.34" }), { scale: 1.5, caption: "red lead in mA" });
+      K.mount(root, K.multimeter({ mode: "current", redJack: "mA", reading: "-12.34" }), { scale: 1, caption: "negative reading at 1×" });
     },
   },
   {
@@ -391,6 +405,7 @@ export const CARDS = [
       K.mount(root, K.neopixel({ r: 1 }), { scale: 4, caption: "red" });
       K.mount(root, K.neopixel({ r: 0, g: 1, b: 0.4 }), { scale: 4, caption: "mint" });
       K.mount(root, K.neopixel({ color: "#ffffff" }), { scale: 4, caption: "white" });
+      K.mount(root, K.imageArtwork(K.neopixel({ g: 1 })), { scale: 4, pins: true, caption: "standalone image" });
     },
   },
   {
@@ -398,7 +413,7 @@ export const CARDS = [
     intro: "A matrix of addressable pixels from its photograph (the 8 × 8 at 71 mm square)",
     draw(K, root) {
       K.mount(root, K.neopixelMatrix({ colors: ["#ff0000", null, "#00ff00", null, "#0000ff"] }), { pins: true, scale: 1.3, caption: "8 x 8, 71 mm" });
-      K.mount(root, K.neopixelMatrix({ rows: 4, cols: 4 }), { scale: 1.3, caption: "4 x 4, no holes" });
+      K.mount(root, K.neopixelMatrix({ rows: 4, cols: 4, colors: Array.from({ length: 16 }, function (_, i) { return i % 5 === 0 ? "#22c55e" : null; }) }), { scale: 1.3, caption: "4 x 4, diagonal" });
     },
   },
   {
@@ -421,14 +436,14 @@ export const CARDS = [
     name: "Nucleo64Board",
     intro: "The Nucleo-64 board at its true 70 × 82.5 mm, measured from ST's photograph",
     draw(K, root) {
-      K.mount(root, K.nucleo64BoardTemplate({label: 'C031C6 BOARD', chipLabel: 'STM32C031C6', left: [['PD0', 'PD1'], ['PD2', 'PD2'], ['VDD', 'E5V'], ['PA14', 'GND'], [null, null], [null, 'IOREF'], ['PA13', 'NRST'], ['PC6', '3V3'], [null, '5V'], ['GND', 'GND'], [null, 'GND'], ['PC13', 'VIN'], ['PC14', null], [null, 'PA0'], ['PF0', 'PA1'], ['PF1', 'PA4'], ['PB11', 'PB0'], ['PA2', 'PA11'], [null, 'PA12']], right: [['PD3', 'PA3'], ['PB8', 'PC15'], ['PB9', 'PB12'], ['AVDD', '5V'], ['GND', null], ['PA5', 'PF3'], ['PA6', 'PA8'], ['PA7', 'PB12'], ['PB0', null], ['PC7', 'GND'], ['PA9', 'PB2'], ['PA15', 'PB1'], ['PB5', 'PB15'], ['PB4', 'PB14'], ['PB10', 'PB13'], ['PB3', 'AGND'], ['PA10', null], ['PB6', null], ['PB7', null]], power: ['IOREF', 'NRST', '3V3', '5V', 'GND', 'GND', 'VIN'], analog: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'], digitalHigh: ['D15', 'D14', 'AVDD', 'GND', 'D13', 'D12', 'D11', 'D10', 'D9', 'D8'], digitalLow: ['D7', 'D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0'], indicators: {power: true, user: true}}), { pins: true, scale: 1.5, caption: "sockets inside the morpho pads" });
+      K.mount(root, K.nucleo64BoardTemplate({label: 'C031C6 BOARD', chipLabel: 'STM32C031C6', left: [['PD0', 'PD1'], ['PD2', 'PD2'], ['VDD', 'E5V'], ['PA14', 'GND'], [null, null], [null, 'IOREF'], ['PA13', 'NRST'], ['PC6', '3V3'], [null, '5V'], ['GND', 'GND'], [null, 'GND'], ['PC13', 'VIN'], ['PC14', null], [null, 'PA0'], ['PF0', 'PA1'], ['PF1', 'PA4'], ['PB11', 'PB0'], ['PA2', 'PA11'], [null, 'PA12']], right: [['PD3', 'PA3'], ['PB8', 'PC15'], ['PB9', 'PB12'], ['AVDD', '5V'], ['GND', null], ['PA5', 'PF3'], ['PA6', 'PA8'], ['PA7', 'PB12'], ['PB0', null], ['PC7', 'GND'], ['PA9', 'PB2'], ['PA15', 'PB1'], ['PB5', 'PB15'], ['PB4', 'PB14'], ['PB10', 'PB13'], ['PB3', 'AGND'], ['PA10', null], ['PB6', null], ['PB7', null]], power: ['IOREF', 'NRST', '3V3', '5V', 'GND', 'GND', 'VIN'], analog: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'], digitalHigh: ['D15', 'D14', 'AVDD', 'GND', 'D13', 'D12', 'D11', 'D10', 'D9', 'D8'], digitalLow: ['D7', 'D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0'], indicators: {power: true, user: true}}), { pins: true, scale: 1.5, caption: "two controllers, inner sockets and outer morpho pads" });
     },
   },
   {
     name: "OledBreakout",
     intro: "The 0.96 inch SSD1306 module from its photographs",
     draw(K, root) {
-      K.mount(root, K.oledBreakout(), { pins: true, scale: 1.2, caption: "off" });
+      K.mount(root, K.oledBreakout(), { pins: true, scale: 1.2, caption: "OLED off, exposed flex tail" });
       K.mount(root, K.oledBreakout({ caption: "Hello" }), { scale: 1.2, caption: "painted" });
       K.mount(root, K.oledBreakout({ pins: ["GND", "VCC", "SCL", "SDA"] }), { scale: 1.2, caption: "4-pin" });
       // A 1-bit frame: a ring and a sine wave, as a sketch would draw them.
@@ -484,6 +499,7 @@ export const CARDS = [
       K.mount(root, K.pushbutton({ pressed: true }), { caption: "pressed" });
       K.mount(root, K.pushbutton({ size: 6 }), { caption: "6 mm" });
       K.mount(root, K.pushbutton({ size: 6, pressed: true }), { caption: "6 mm, pressed" });
+      K.mount(root, K.pushbutton({ size: 6, cap: "red", pressed: true }), { caption: "red cap, pressed" });
       ["red", "green", "blue", "yellow", "white"].forEach(function (c) { K.mount(root, K.pushbutton({ cap: c }), { caption: c + " cap" }); });
     },
   },
@@ -508,7 +524,7 @@ export const CARDS = [
     intro: "The KS2E-class DPDT relay in its `plastic-amber` can, as photographed, 20.5 × 10 mm, with the part print and lot code on the lid and eight pins in two rows three pitches apart, so the can straddles the gutter of a breadboard",
     draw(K, root) {
       K.mount(root, K.relay(), { pins: true, scale: 2.2, caption: "released" });
-      K.mount(root, K.relay({ energised: true }), { scale: 2.2, caption: "energised" });
+      K.mount(root, K.relay({ energised: true }), { scale: 2.2, caption: "energised, coil terminals marked" });
     },
   },
   {
@@ -521,9 +537,9 @@ export const CARDS = [
   },
   {
     name: "Resistor",
-    intro: "A quarter-watt axial resistor lying flat at the real size (6.3 × 2.4 mm body), legs four pitches apart unless `span` says otherwise",
+    intro: "A quarter-watt axial resistor with rounded shoulders and four colour bands",
     draw(K, root) {
-      [220, 1000, 4700, 10000, 1e6, 1].forEach(function (v) { K.mount(root, K.resistor({ ohms: v }), { pins: true, caption: K.formatOhms(v) }); });
+      [0, 220, 1000, 4700, 10000, 1e6, 1].forEach(function (v) { K.mount(root, K.resistor({ ohms: v }), { pins: true, caption: K.formatOhms(v) }); });
       K.mount(root, K.resistor({ ohms: 330, tolerance: 10 }), { caption: "330 Ω, 10%" });
       K.mount(root, K.resistor({ ohms: 220, live: { flow: true, heat: 0.6 } }), { caption: "live: flow, warm" });
     },
@@ -547,13 +563,14 @@ export const CARDS = [
       K.mount(root, K.rgbLed({ r: 1, g: 0.6 }), { caption: "orange" });
       K.mount(root, K.rgbLed({ r: 1, g: 1, b: 1 }), { caption: "white" });
       K.mount(root, K.rgbLed({ r: 0.3, g: 0.3, b: 0.3 }), { caption: "white, 30%" });
+      K.mount(root, K.imageArtwork(K.rgbLed({ r: 1, b: 0.5 })), { pins: true, caption: "standalone image" });
     },
   },
   {
     name: "RotaryDialer",
     intro: "A rotary dialer: a `plastic-white` base 69 × 76 mm, the `plastic-black` finger wheel with its ten holes and the digits printed on the wheel beside them, the `metal` finger stop, and three pads at the bottom (`GND`, `DIAL`, `PULSE`)",
     draw(K, root) {
-      K.mount(root, K.rotaryDialer(), { pins: true, scale: 1.2, caption: "at rest" });
+      K.mount(root, K.rotaryDialer(), { pins: true, scale: 1.2, caption: "finger wheel at rest" });
       K.mount(root, K.rotaryDialer({ angle: 60 }), { scale: 1.2, caption: "turned 60°" });
     },
   },
@@ -563,6 +580,7 @@ export const CARDS = [
     draw(K, root) {
       K.mount(root, K.rotaryEncoder(), { pins: true, caption: "at rest" });
       K.mount(root, K.rotaryEncoder({ detent: 3 }), { caption: "three detents on" });
+      K.mount(root, K.rotaryEncoder({ detent: 5 }), { caption: "quarter turn" });
       K.mount(root, K.rotaryEncoder({ pressed: true }), { caption: "pressed" });
     },
   },
@@ -577,7 +595,7 @@ export const CARDS = [
       K.mount(root, K.obstacleSensor({ indicators: { power: true } }), { pins: true, caption: "IR obstacle, the FC-51" });
       K.mount(root, K.lineTracker(), { caption: "line tracker, the TCRT5000 across the end" });
       K.mount(root, K.soilMoistureSensor({ indicators: { power: true } }), { caption: "soil moisture, the fork beside the board" });
-      K.mount(root, K.rainSensor(), { caption: "rain, the plate beside the board" });
+      K.mount(root, K.rainSensor(), { caption: "rain plate and two jumper sockets" });
       K.mount(root, K.linearHallSensor({ indicators: { power: true } }), { pins: true, caption: "linear hall, the 49E past the end" });
       K.mount(root, K.vibrationSensor(), { caption: "vibration, the SW-420 across the end" });
       K.mount(root, K.digitalTemperatureSensor({ indicators: { power: true, out: true } }), { pins: true, caption: "digital temperature, the KY-028" });
@@ -597,13 +615,14 @@ export const CARDS = [
       K.mount(root, K.servo(), { pins: true, scale: 1, caption: "centre" });
       K.mount(root, K.servo({ angle: 60 }), { scale: 1, caption: "60°" });
       K.mount(root, K.servo({ angle: -90 }), { scale: 1, caption: "-90°" });
+      K.mount(root, K.servo({ angle: 90 }), { scale: 1, caption: "90°" });
     },
   },
   {
     name: "SevenSegment",
     intro: "A seven-segment display at the 0.56 inch size",
     draw(K, root) {
-      K.mount(root, K.sevenSegment({ value: "7" }), { pins: true, caption: "1 digit, red, 0.56 in" });
+      K.mount(root, K.sevenSegment({ value: "7" }), { pins: true, caption: "red 7, inactive segments visible" });
       K.mount(root, K.sevenSegment({ value: "8", color: "yellow" }), { caption: "all on, yellow" });
       K.mount(root, K.sevenSegment({ digits: 4, value: "1234", color: "green", dp: [0, 1, 0, 0] }), { scale: 2, caption: "4 digits, green" });
       K.mount(root, K.sevenSegment({ digits: 2, value: "HE" }), { scale: 2, caption: "letters" });
@@ -632,7 +651,8 @@ export const CARDS = [
     intro: "The open-frame push-pull solenoid (JF-0530B class) from its side",
     draw(K, root) {
       K.mount(root, K.solenoid(), { pins: true, scale: 2, caption: "released" });
-      K.mount(root, K.solenoid({ position: 0.5 }), { scale: 2, caption: "half way" });
+      K.mount(root, K.solenoid({ position: 0.5 }), { scale: 2, caption: "half travel" });
+      K.mount(root, K.solenoid({ position: 0.8 }), { scale: 2, caption: "spring compressing" });
       K.mount(root, K.solenoid({ position: 1 }), { scale: 2, caption: "pulled in" });
     },
   },
@@ -643,6 +663,7 @@ export const CARDS = [
       K.mount(root, K.stepper({ angle: 20 }), { pins: true, scale: 0.9, caption: "NEMA 17" });
       K.mount(root, K.stepper({ frameSize: 28, angle: 110 }), { scale: 0.9, caption: "NEMA 11" });
       K.mount(root, K.stepper({ biaxial: true, angle: 30, angle2: -60 }), { scale: 0.9, caption: "biaxial" });
+      K.mount(root, K.stepper({ biaxial: true, pointer: true, angle: 90, angle2: 210 }), { scale: 1.2, caption: "two shaft pointers" });
     },
   },
   {
@@ -697,7 +718,7 @@ export const CARDS = [
     name: "TftModule",
     intro: "The 2.4 inch ILI9341 SPI module from its size drawing",
     draw(K, root) {
-      K.mount(root, K.tftModule(), { pins: true, scale: 1.25, caption: "off" });
+      K.mount(root, K.tftModule(), { pins: true, scale: 1.25, caption: "TFT off, raised bezel" });
       K.mount(root, K.tftModule({ touch: true, caption: "Build it here first.", pins: ["VCC", "GND", "CS", "RST", "D/C", "MOSI", "SCK", "LED", "MISO", "SCL", "SDA"] }), { scale: 1.25, caption: "capacitive touch, painted" });
     },
   },
@@ -705,7 +726,7 @@ export const CARDS = [
     name: "Tm1637Module",
     intro: "The TM1637 4-digit module from its photograph",
     draw(K, root) {
-      K.mount(root, K.tm1637Module({ value: "1234", colon: true }), { pins: true, scale: 1.3, caption: "colon" });
+      K.mount(root, K.tm1637Module({ value: "1234", colon: true }), { pins: true, scale: 1.3, caption: "12:34, colon lit" });
       K.mount(root, K.tm1637Module({ type: "dp", value: "88.8", dp: [0, 1, 0, 0] }), { scale: 1.3, caption: "points" });
     },
   },
@@ -713,7 +734,7 @@ export const CARDS = [
     name: "To92",
     intro: "A TO-92 part in elevation, flat face to the viewer",
     draw(K, root) {
-      K.mount(root, K.to92Template(), { pins: true, scale: 3, caption: "DS18B20" });
+      K.mount(root, K.to92Template(), { pins: true, scale: 3, caption: "DS18B20, flat face" });
       K.mount(root, K.lm35Sensor(), { pins: true, scale: 3, caption: "LM35" });
       K.mount(root, K.tmp36Sensor(), { scale: 3, caption: "TMP36" });
     },
@@ -722,7 +743,7 @@ export const CARDS = [
     name: "Transistor",
     intro: "A transistor standing on the bench in its package, legs down, in a 4 × 8 pitch box",
     draw(K, root) {
-      K.mount(root, K.transistor(), { pins: true, scale: 3, caption: "PN2222A, TO-92" });
+      K.mount(root, K.transistor(), { pins: true, scale: 3, caption: "PN2222A, bent TO-92 leads" });
       K.mount(root, K.transistor({ label: "BC547B", pins: ["C", "B", "E"] }), { scale: 3, caption: "BC547B" });
       K.mount(root, K.transistor({ label: "2N7000", pins: ["S", "G", "D"] }), { scale: 3, caption: "2N7000" });
       K.mount(root, K.transistor({ package: "to-220" }), { pins: true, scale: 3, caption: "IRLZ44N, TO-220" });
@@ -757,7 +778,7 @@ export const CARDS = [
     intro: "The mini submersible pump lying flat",
     draw(K, root) {
       K.mount(root, K.waterPump(), { pins: true, scale: 2, caption: "off" });
-      K.mount(root, K.waterPump({ running: true }), { scale: 2, caption: "running" });
+      K.mount(root, K.waterPump({ running: true }), { scale: 2, pins: true, caption: "running" });
     },
   },
 ];

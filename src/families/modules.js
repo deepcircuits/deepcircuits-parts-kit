@@ -18,3 +18,4 @@ export {
 } from '../modules.js';
 export { hx711Board } from '../sensors.js';
 export { neopixelMeter } from '../pixels.js';
+export { a4988Carrier } from '../a4988.js';

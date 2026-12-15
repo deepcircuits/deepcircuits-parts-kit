@@ -40,7 +40,9 @@ export function partPins(id, options) {
     found = Object.freeze({
       width: art.width,
       height: art.height,
-      pins: Object.freeze(art.pins.map(p => Object.freeze({ ...p }))),
+      pins: Object.freeze(
+        art.pins.map(p => Object.freeze({ ...p, ...(p.aliases && { aliases: Object.freeze([...p.aliases]) }) })),
+      ),
     });
     if (PINS.size >= 500) PINS.delete(PINS.keys().next().value);
     PINS.set(key, found);

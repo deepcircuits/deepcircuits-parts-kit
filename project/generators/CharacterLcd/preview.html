@@ -7,7 +7,7 @@
 <script>
 var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
-K.mount(root, K.characterLcd({ lines: ["Hello, world!", "220 R   13.6 mA"] }), { scale: 2, pins: true, caption: "16×2, green backlight, 80 × 36 mm" });
+K.mount(root, K.characterLcd({ lines: ["Hello, world!", "220 R   13.6 mA"] }), { scale: 2, pins: true, caption: "16×2, recessed green LCD, 80 × 36 mm" });
 K.mount(root, K.characterLcd({ cols: 20, rows: 4, color: "blue", lines: ["Build it here first.", "", "Temp  23.5 C", "Hum   41 %"] }), { scale: 2, caption: "20×4, blue backlight" });
 K.mount(root, K.characterLcd({ lines: [] }), { scale: 2, caption: "16×2, nothing written" });
 // A glyph is eight rows, bit 4 the leftmost dot: an H, an i and a block cursor.

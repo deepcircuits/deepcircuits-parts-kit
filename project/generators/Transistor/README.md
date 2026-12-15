@@ -12,3 +12,5 @@ TO-92: the 4.7 × 4.6 mm black body with its rounded shoulders, flat face forwar
 TO-220: the TO-220AB outline. The metal tab with its 3.6 mm hole stands 6.5 mm above the 9 mm black moulding, the part number and a lot code are printed on the moulding, and the three legs are 2.54 mm apart, each with its wide shoulder where it leaves the moulding, trimmed to the box. The moulding is drawn 10 mm wide (the outline allows 9.66 to 10.67 mm), so its edge stays inside the four pitches.
 
 No maker's name or logo is printed; only the part number, as on the real part.
+
+The TO-220 tab has a recessed hole and a rolled edge. Each stamped lead has a broad shoulder at the moulding.

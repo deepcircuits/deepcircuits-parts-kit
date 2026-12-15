@@ -7,7 +7,7 @@
 <script>
 var K = window.PartsKit, root = document.getElementById("root");
 K.setTokenMode("live");
-[220, 1000, 4700, 10000, 1e6, 1].forEach(function (v) { K.mount(root, K.resistor({ ohms: v }), { pins: true, caption: K.formatOhms(v) }); });
+[0, 220, 1000, 4700, 10000, 1e6, 1].forEach(function (v) { K.mount(root, K.resistor({ ohms: v }), { pins: true, caption: K.formatOhms(v) }); });
 K.mount(root, K.resistor({ ohms: 330, tolerance: 10 }), { caption: "330 Ω, 10%" });
 K.mount(root, K.resistor({ ohms: 220, live: { flow: true, heat: 0.6 } }), { caption: "live: flow, warm" });
 </script>

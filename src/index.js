@@ -22,9 +22,20 @@ export { CATALOG, FAMILIES, FAMILY_TITLES, checkOptions, searchParts, loadPart }
 export { drawPart, partPins } from './draw.js';
 
 // Helpers on a drawing.
-export { rotateArtwork, flipArtwork, scopeIds, toDataUrl, hookRect, lcdLattice, matrixLayout } from './helpers.js';
+export {
+  rotateArtwork,
+  flipArtwork,
+  scopeIds,
+  imageArtwork,
+  toDataUrl,
+  hookRect,
+  lcdLattice,
+  matrixLayout,
+} from './helpers.js';
 
 // Colours and the grid.
+export { pinSignal } from './terminals.js';
+export { BATTERY_HOLDERS } from './batteries.js';
 export { PITCH, tokens, setTokenMode, tokenMode, withTokenMode } from './core.js';
 export { BREADBOARD_COLORS } from './breadboardColors.js';
 export { LED_STRIP_MAX_PIXELS } from './pixels.js';
