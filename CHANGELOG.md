@@ -4,6 +4,7 @@ Every change that a user of the package would notice is recorded here, newest fi
 
 ## Unreleased
 
+- Fixed standalone named imports from `@deepcircuits/parts-kit` in esbuild bundles. Shared drawing helpers now initialize before the first part is drawn.
 - Added dual LM358 and LM393 DIP packages, a pin header, a screw terminal block, panel controls and film and tantalum capacitors. The AS6C62256 has a 600 mil row spacing. Its right row moves three pitches. Keep the previous drawing with saved coordinates when loading an old layout.
 - Added rechargeable AA packs and CR2025 holders. Set the voltage on the holder or snap battery to match a configured source. Added resistor ratings, metal film, selectable electrolytic sizes and damage states for LEDs and resistors.
 - The inspector shows physical numbers, alternate names, signal classes and active-low markings when available. The visual comparison runs in both themes at two sizes.

@@ -108,7 +108,7 @@ img.src = toDataUrl(drawPart('led-5-mm', { on: true }));
 
 ## Loading less
 
-The package marks its generator and helper modules free of side effects (only the CSS files, `bundle.js` and `/element` have side effects), so a bundler keeps only what you import. One generator, such as `led`, is about 12 KB minified. `drawPart` can draw any part, so it brings in all of them (about 261 KB). `loadPart(id)` loads only that part's family, the first time it is drawn:
+Import a generator by name to let the bundler drop unrelated parts. The package keeps its root entry point in the initialization order so esbuild runs the shared drawing helpers before the first generator call. The generator and helper modules remain tree-shakeable. `drawPart` can draw any part and includes all families. To load just one family on demand, use `loadPart(id)` from the catalog entry point.
 
 ```js
 import { loadPart } from '@deepcircuits/parts-kit/catalog';
